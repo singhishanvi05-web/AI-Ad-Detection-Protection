@@ -1,0 +1,2300 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Ad Detection &amp; Protection — Edge / Fog / Cloud Live Demo (BT0691)</title>
+<style>
+/* ============================================================
+   AI Ad Detection & Protection — BT0691 live demo
+   Edge / Fog / Cloud edition.
+
+   Single self-contained file: no fonts, scripts or styles are
+   fetched from the network, so it runs offline and in an exam
+   room exactly as it runs here. The fog and cloud tiers are
+   simulated in-page against a virtual clock — there are no
+   real network calls, which is also why the offline claim
+   still holds.
+   ============================================================ */
+
+:root{
+  --bg:#f3f3f0; --panel:#fbfbf9; --card:#fff; --card-2:#fcfcfa;
+  --fg:#15150f; --mut:#67675f; --faint:#92928a;
+  --bd:#e4e4dc; --bd-strong:#cfcfc4;
+  --ok:#2e9e6b; --mid:#d2860f; --bad:#d4452f; --acc:#3b5bdb; --vio:#8549d1;
+  --acc-soft:#eaeefb; --ok-soft:#e6f4ed; --mid-soft:#fbf1df; --bad-soft:#fbe8e5; --vio-soft:#f1e9fb;
+  --shadow:0 1px 2px #0000000a, 0 4px 14px #00000008;
+  --radius:14px; --radius-sm:9px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111110; --panel:#191918; --card:#1f1f1e; --card-2:#232322;
+    --fg:#ecece6; --mut:#9c9c94; --faint:#77776f;
+    --bd:#2f2f2b; --bd-strong:#44443d;
+    --acc:#7591ff; --vio:#b388f5; --ok:#4cc48c; --mid:#e8a63f; --bad:#ef6a52;
+    --acc-soft:#1d2334; --ok-soft:#142a20; --mid-soft:#2d2314; --bad-soft:#331a16; --vio-soft:#241a33;
+    --shadow:0 1px 2px #00000040, 0 4px 16px #00000030;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111110; --panel:#191918; --card:#1f1f1e; --card-2:#232322;
+  --fg:#ecece6; --mut:#9c9c94; --faint:#77776f;
+  --bd:#2f2f2b; --bd-strong:#44443d;
+  --acc:#7591ff; --vio:#b388f5; --ok:#4cc48c; --mid:#e8a63f; --bad:#ef6a52;
+  --acc-soft:#1d2334; --ok-soft:#142a20; --mid-soft:#2d2314; --bad-soft:#331a16; --vio-soft:#241a33;
+  --shadow:0 1px 2px #00000040, 0 4px 16px #00000030;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-padding-top:74px}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:16px;margin:0;letter-spacing:-.01em}
+h2{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0;font-weight:650}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+code{font:11.5px var(--mono);background:var(--bg);padding:1px 4px;border-radius:4px}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--panel) 90%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--bd);
+  padding:9px 16px calc(9px + env(safe-area-inset-top,0px));
+}
+.topbar-inner{max-width:1560px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;margin-right:auto;min-width:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px var(--ok-soft)}
+.dot.mid{background:var(--mid);box-shadow:0 0 0 3px var(--mid-soft)}
+.dot.bad{background:var(--bad);box-shadow:0 0 0 3px var(--bad-soft);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.tag{
+  font:650 9.5px/1 var(--mono);letter-spacing:.09em;padding:4px 7px;border-radius:5px;
+  background:var(--mid-soft);color:var(--mid);border:1px solid color-mix(in srgb,var(--mid) 35%,transparent);
+  white-space:nowrap;
+}
+.topbar-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.health{display:flex;gap:4px;align-items:center;font:10px var(--mono);color:var(--faint);letter-spacing:.04em}
+.health b{font-weight:650;color:var(--mut)}
+
+/* ---------- buttons & chips ---------- */
+.btn{
+  background:var(--card);border:1px solid var(--bd-strong);border-radius:var(--radius-sm);
+  padding:6px 11px;cursor:pointer;transition:background .14s,border-color .14s,transform .08s,color .14s;
+  white-space:nowrap;
+}
+.btn:hover{background:var(--acc-soft);border-color:var(--acc)}
+.btn:active{transform:translateY(1px)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn.icon{padding:6px 9px;font-size:14px;line-height:1}
+.btn.down{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-sm);padding:2px;gap:2px}
+.seg button{background:transparent;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:13px;transition:background .14s,color .14s;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#fff}
+.seg.compact button{padding:4px 8px;font-size:12px}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1560px;margin:0 auto;padding:14px 16px}
+.layout{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+@media(max-width:1340px){.layout{grid-template-columns:minmax(0,1.04fr) minmax(0,1fr)}}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:13px;min-width:0}
+
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--radius);padding:13px;box-shadow:var(--shadow)}
+.card-head{display:flex;align-items:center;gap:9px;margin-bottom:10px;flex-wrap:wrap}
+.card-head h2{margin-right:auto}
+.note{font-size:12px;color:var(--mut);line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hr{height:1px;background:var(--bd);margin:11px -13px}
+
+/* ---------- tier badges ---------- */
+.tb{
+  font:650 9px/1 var(--mono);letter-spacing:.08em;padding:3px 5px;border-radius:4px;
+  text-transform:uppercase;flex:none;
+}
+.tb.edge{background:var(--ok-soft);color:var(--ok)}
+.tb.fog{background:var(--acc-soft);color:var(--acc)}
+.tb.cloud{background:var(--vio-soft);color:var(--vio)}
+
+/* ---------- sandbox ---------- */
+#sandbox{
+  position:relative;height:310px;border:1px dashed var(--bd-strong);border-radius:10px;overflow:hidden;
+  background:repeating-linear-gradient(var(--bg) 0 11px,transparent 11px 24px);
+  transition:box-shadow .3s;
+}
+#sandbox.alarm{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--bad) 55%,transparent)}
+#sandbox::after{
+  content:"simulated page content";position:absolute;left:10px;bottom:8px;
+  font:10px var(--mono);color:var(--faint);letter-spacing:.06em;pointer-events:none;
+}
+.ad{
+  position:absolute;display:flex;align-items:center;justify-content:space-between;gap:7px;
+  padding:5px 9px;border-radius:7px;font-size:12px;color:#fff;background:#7a5af8;
+  box-shadow:0 3px 10px #0000003d;animation:pop .22s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes pop{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+.ad.popup{background:#d4452f;z-index:3}
+.ad.overlay{background:#b4308c;z-index:2;font-size:14px}
+.ad.video{background:#0f766e}
+.ad.redirect{
+  position:static;display:block;margin:5px;background:#26262b;z-index:5;
+  max-width:calc(100% - 10px);width:fit-content;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.ad.sup{display:none}
+.ad .x{cursor:pointer;background:#00000038;border-radius:5px;padding:1px 7px;font-weight:700;flex:none}
+.ad .x:hover{background:#00000060}
+.ad .src{font:9.5px var(--mono);opacity:.82;display:block;margin-top:1px}
+
+.suppressed-veil{
+  position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);font:11px var(--mono);color:var(--mut);
+  letter-spacing:.05em;pointer-events:none;text-align:center;padding:12px;
+}
+#sandbox.hiding .suppressed-veil{display:flex}
+
+/* ---------- topology ---------- */
+.topo{width:100%;height:170px;display:block;overflow:visible}
+.topo .link{stroke:var(--bd-strong);stroke-width:1.6}
+.topo .link.off{stroke-dasharray:4 4;stroke:color-mix(in srgb,var(--bad) 45%,var(--bd))}
+.topo .link.peer{stroke:var(--bd);stroke-width:1}
+.topo .link.bypass{display:none;fill:none;stroke-dasharray:3 4;stroke:color-mix(in srgb,var(--vio) 60%,var(--bd))}
+.topo .link.bypass.show{display:block}
+.topo .bypasslbl{font:8.5px var(--mono);fill:var(--vio);text-anchor:middle;display:none}
+.topo .bypasslbl.show{display:block}
+.topo .nodebox{fill:var(--card-2);stroke:var(--bd-strong);stroke-width:1.2;rx:9}
+.topo .nodebox.edge{stroke:var(--ok)}
+.topo .nodebox.fog{stroke:var(--acc)}
+.topo .nodebox.cloud{stroke:var(--vio)}
+.topo .nodebox.off{stroke:var(--bad);stroke-dasharray:5 3;fill:var(--bg)}
+.topo .nodebox.busy{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 55%,transparent))}
+.topo .nname{font:650 11.5px system-ui;fill:var(--fg)}
+.topo .nsub{font:9.5px var(--mono);fill:var(--mut)}
+.topo .nlat{font:9px var(--mono);fill:var(--faint)}
+.topo .peerdot{fill:var(--card-2);stroke:var(--bd-strong);stroke-width:1}
+.topo .peerdot.live{fill:var(--acc-soft);stroke:var(--acc)}
+.topo .peerlbl{font:8.5px var(--mono);fill:var(--faint);text-anchor:middle}
+.topo .offtxt{font:650 9px var(--mono);fill:var(--bad);text-anchor:middle;letter-spacing:.06em}
+
+/* ---------- pipeline trace ---------- */
+.trace{display:grid;gap:5px}
+.tstep{
+  display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center;
+  padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--bd);font-size:12.5px;
+}
+.tstep.fresh{animation:slide .22s}
+.tstep .txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tstep .ms{font:650 11px var(--mono);color:var(--mut);font-variant-numeric:tabular-nums}
+.tstep.skip{opacity:.62}
+.tstep.skip .ms{color:var(--ok)}
+.trace-sum{
+  margin-top:9px;padding:8px 10px;border-radius:9px;background:var(--acc-soft);
+  font:11.5px/1.6 var(--mono);color:var(--fg);
+}
+.trace-sum b{color:var(--acc)}
+
+/* ---------- risk gauge ---------- */
+.gauge-wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.gauge{width:180px;height:107px;flex:none}
+.gauge .track{fill:none;stroke:var(--bd);stroke-width:13;stroke-linecap:round}
+.gauge .fill{fill:none;stroke-width:13;stroke-linecap:round;transition:stroke-dashoffset .35s cubic-bezier(.3,.8,.4,1),stroke .3s}
+.gauge .tick{stroke:var(--faint);stroke-width:1.6}
+.gauge-val{font:700 33px/1 system-ui;fill:var(--fg);text-anchor:middle;font-variant-numeric:tabular-nums}
+.gauge-sub{font:9.5px var(--mono);fill:var(--mut);text-anchor:middle;letter-spacing:.08em}
+.verdict{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.chip{display:inline-block;padding:4px 12px;border-radius:99px;color:#fff;font-weight:650;font-size:13px;width:max-content;transition:background .3s}
+
+/* ---------- component bars ---------- */
+.components{display:grid;gap:8px;margin-top:12px}
+.comp{display:grid;grid-template-columns:38px 120px minmax(56px,1fr) 38px;gap:8px;align-items:center;font-size:12.5px}
+.comp .lbl{color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.comp .val{font:650 12.5px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.comp .wl{font:10px var(--mono);color:var(--faint)}
+.bar{height:7px;background:var(--bd);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--acc);width:0;transition:width .35s cubic-bezier(.3,.8,.4,1),background .3s}
+.bar i.ok{background:var(--ok)} .bar i.mid{background:var(--mid)} .bar i.bad{background:var(--bad)}
+.srcline{font:10px var(--mono);color:var(--faint);margin-top:2px;grid-column:2/5;margin-top:-4px}
+
+.formula{
+  margin-top:11px;padding:9px 11px;border-radius:9px;background:var(--bg);border:1px solid var(--bd);
+  font:11.5px/1.8 var(--mono);color:var(--mut);white-space:normal;word-break:break-word;
+}
+.formula b{color:var(--fg);font-weight:650}
+.formula .eq{color:var(--acc);font-weight:700}
+
+/* ---------- sparkline ---------- */
+.spark-wrap{position:relative;margin-top:11px}
+.spark{width:100%;height:70px;display:block;cursor:crosshair;touch-action:none}
+.spark-tip{
+  position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);
+  font:10.5px var(--mono);padding:3px 7px;border-radius:5px;transform:translate(-50%,-130%);
+  opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5;
+}
+.spark-tip.show{opacity:1}
+.spark-legend{display:flex;gap:12px;font:10px var(--mono);color:var(--faint);margin-top:3px;letter-spacing:.04em;flex-wrap:wrap}
+.spark-legend i{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:4px}
+
+/* ---------- explanation + alert ---------- */
+.explain{margin-top:10px;font-size:13px;line-height:1.5}
+.explain.quiet{color:var(--mut)}
+#alert{
+  display:none;border:1px solid var(--bad);background:var(--bad-soft);border-radius:11px;
+  padding:11px;margin-top:11px;animation:pop .25s;
+}
+#alert.show{display:block}
+#alert b{display:block;margin-bottom:4px;color:var(--bad)}
+#alert p{font-size:13px;margin-bottom:9px}
+#alert .who{font:10px/1.5 var(--mono);color:var(--mut);margin-bottom:8px;overflow-wrap:anywhere}
+
+/* ---------- tuning ---------- */
+.tune{display:grid;gap:10px}
+.tune-row{display:grid;grid-template-columns:106px 1fr 48px;gap:10px;align-items:center;font-size:12.5px}
+.tune-row label{color:var(--mut)}
+.tune-row output{font:650 12.5px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer;height:20px}
+.tune-note{font-size:11.5px;color:var(--faint);line-height:1.5}
+
+/* ---------- tables ---------- */
+.ftable{width:100%;border-collapse:collapse;font-size:12.5px}
+.ftable tr.frow{cursor:pointer;transition:background .12s}
+.ftable tr.frow:hover{background:var(--bg)}
+.ftable td{padding:6px 5px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.ftable td.fname{color:var(--fg)}
+.ftable td.fname span.fid{color:var(--faint);font:10px var(--mono);margin-right:6px}
+.ftable td.fval{text-align:right;width:60px;font:650 12px var(--mono);font-variant-numeric:tabular-nums}
+.ftable td.fbar{width:70px}
+.ftable td.fcon{text-align:right;width:42px;font:11px var(--mono);color:var(--mut);font-variant-numeric:tabular-nums}
+.ftable tr.fdetail td{background:var(--bg);font-size:12px;color:var(--mut);line-height:1.5;padding:9px 10px}
+.ftable tr.frow[aria-expanded="true"]{background:var(--acc-soft)}
+.ftable .caret{color:var(--faint);font-size:9px;margin-left:4px}
+
+.ptable{width:100%;border-collapse:collapse;font:11.5px var(--mono);font-variant-numeric:tabular-nums}
+.ptable th{font:650 9.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);text-align:right;padding:4px 5px;border-bottom:1px solid var(--bd)}
+.ptable th:first-child{text-align:left}
+.ptable td{padding:5px;border-bottom:1px solid var(--bd);text-align:right;color:var(--mut)}
+.ptable td:first-child{text-align:left;color:var(--fg);font-family:system-ui;font-size:12.5px}
+.ptable tr.cur td{background:var(--acc-soft);color:var(--fg)}
+.ptable tr.cur td:first-child{font-weight:650}
+
+/* ---------- rules ---------- */
+.rule{
+  display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--mut);
+  padding:6px 7px;border-radius:7px;cursor:help;transition:background .12s,color .2s;
+}
+.rule:hover{background:var(--bg)}
+.rule .mark{flex:none;width:14px;text-align:center;font-size:11px}
+.rule .rid{font:650 10px var(--mono);color:var(--faint);flex:none;width:20px}
+.rule.on{color:var(--bad);font-weight:600;background:var(--bad-soft)}
+.rule.on .rid{color:var(--bad)}
+.rule.critical.on{box-shadow:inset 2px 0 0 var(--bad)}
+
+/* ---------- event log ---------- */
+.log{
+  font:11.5px/1.65 var(--mono);color:var(--fg);margin:0;padding:0;list-style:none;
+  max-height:230px;overflow-y:auto;
+}
+/* Only the newest entry animates. Animating every row meant the whole log
+   flickered each time an event arrived, because the list is re-rendered. */
+.log li{padding:2px 5px;border-radius:5px;display:flex;gap:7px;align-items:baseline}
+.log li:first-child{animation:slide .2s}
+@keyframes slide{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.log li .ts{color:var(--faint);flex:none;width:42px;text-align:right}
+.log li .tr{flex:none;width:13px;text-align:center;font-weight:700}
+.log li .tr.e{color:var(--ok)} .log li .tr.f{color:var(--acc)} .log li .tr.c{color:var(--vio)}
+.log li .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log li.sev-high{color:var(--bad);background:var(--bad-soft)}
+.log li.sev-mid{color:var(--mid)}
+.log li.sev-blocked{color:var(--ok);background:var(--ok-soft)}
+.log-empty{color:var(--faint);font-style:italic;padding:6px 5px}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--bd);border:1px solid var(--bd);border-radius:9px;overflow:hidden;margin-top:10px}
+.stats.four{grid-template-columns:repeat(2,1fr)}
+.stat{background:var(--card);padding:8px 10px;min-width:0}
+.stat span{display:block;font:9px var(--mono);color:var(--mut);letter-spacing:.05em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat strong{display:block;font:650 17px/1.2 var(--mono);margin-top:3px;font-variant-numeric:tabular-nums}
+.stat em{display:block;font:9.5px var(--mono);color:var(--faint);font-style:normal;margin-top:1px}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;right:14px;bottom:14px;z-index:90;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none}
+.toast{
+  background:var(--fg);color:var(--bg);padding:8px 13px;border-radius:9px;font-size:12.5px;
+  box-shadow:0 6px 20px #00000030;animation:toastIn .22s;max-width:min(340px,80vw);
+}
+.toast.bad{background:var(--bad);color:#fff}
+.toast.ok{background:var(--ok);color:#fff}
+.toast.info{background:var(--acc);color:#fff}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- help modal ---------- */
+.modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:18px;background:#00000066}
+.modal.show{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--bd-strong);border-radius:var(--radius);padding:18px;max-width:560px;width:100%;max-height:84vh;overflow-y:auto;box-shadow:0 20px 60px #00000040}
+.modal-box h3{margin:0 0 4px;font-size:15px}
+.modal-box h4{margin:14px 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;align-items:center}
+kbd{
+  font:11px var(--mono);background:var(--bg);border:1px solid var(--bd-strong);
+  border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap;
+}
+
+.footnote{max-width:1560px;margin:4px auto 24px;padding:0 16px;font-size:11.5px;color:var(--faint);line-height:1.6}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+@media(max-width:520px){
+  .comp{grid-template-columns:34px 106px minmax(40px,1fr) 34px}
+  .tune-row{grid-template-columns:88px 1fr 44px}
+  #sandbox{height:280px}
+  .gauge{width:158px;height:94px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="dot" id="statusDot" aria-hidden="true"></span>
+      <h1>AI Ad Detection &amp; Protection</h1>
+      <span class="tag">BT0691 · EDGE/FOG/CLOUD SIM</span>
+    </div>
+    <div class="health" id="health" aria-live="off"></div>
+    <div class="topbar-actions">
+      <div class="seg compact" role="group" aria-label="Simulation speed">
+        <button data-speed="0.5" aria-pressed="false">0.5&times;</button>
+        <button data-speed="1" aria-pressed="true">1&times;</button>
+        <button data-speed="2" aria-pressed="false">2&times;</button>
+        <button data-speed="4" aria-pressed="false">4&times;</button>
+      </div>
+      <button class="btn sm" id="pauseBtn" aria-pressed="false">⏸ Pause</button>
+      <button class="btn icon" id="themeBtn" title="Switch theme" aria-label="Switch theme">◐</button>
+      <button class="btn icon" id="helpBtn" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+<div class="layout">
+
+  <!-- ================= COLUMN 1 — the page being watched ================= -->
+  <div class="col">
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1 · Sandbox page</h2>
+        <div class="seg" role="group" aria-label="Scenario">
+          <button data-scenario="normal" aria-pressed="true">Normal</button>
+          <button data-scenario="intrusive" aria-pressed="false">Intrusive</button>
+          <button data-scenario="suspicious" aria-pressed="false">Malvertising</button>
+        </div>
+      </div>
+      <p class="note" id="scenarioNote" style="margin-bottom:10px"></p>
+
+      <div id="sandbox" role="region" aria-label="Simulated page with advertisements">
+        <div class="suppressed-veil">ads suppressed by protection</div>
+      </div>
+
+      <div class="card-head" style="margin:12px 0 7px">
+        <h2>Inject an ad by hand</h2>
+      </div>
+      <div class="row">
+        <button class="btn sm" data-inject="banner">Banner</button>
+        <button class="btn sm" data-inject="popup-ok">Pop-up <span class="note">(you clicked)</span></button>
+        <button class="btn sm" data-inject="popup-bad">Pop-up <span class="note">(no click)</span></button>
+        <button class="btn sm" data-inject="overlay">Overlay</button>
+        <button class="btn sm" data-inject="video">Auto-play video</button>
+        <button class="btn sm" data-inject="redirect">Redirect chain</button>
+        <button class="btn sm" data-inject="fake">Fake close button</button>
+        <button class="btn sm" data-inject="unknown">Unknown domain</button>
+        <button class="btn sm" id="resetBtn">↺ Reset</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2 · Protection level</h2>
+        <div class="seg" role="group" aria-label="Protection mode">
+          <button data-mode="notify" aria-pressed="true">Notify</button>
+          <button data-mode="suppress" aria-pressed="false">Suppress</button>
+          <button data-mode="block" aria-pressed="false">Block</button>
+        </div>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="stats">
+        <div class="stat"><span>Ads hidden</span><strong id="statHidden">0</strong></div>
+        <div class="stat"><span>Pop-ups blocked</span><strong id="statPopups">0</strong></div>
+        <div class="stat"><span>Redirects stopped</span><strong id="statRedirects">0</strong></div>
+      </div>
+      <p class="tune-note" style="margin-top:9px">Enforcement always runs at the edge, so it keeps working at full speed with the fog node and the cloud both unreachable. Only the classifier and the reputation lookup live off-device.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Event log · MutationObserver + tier traffic</h2>
+        <div class="seg compact" role="group" aria-label="Log filter">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="risky" aria-pressed="false">Risky</button>
+          <button data-filter="blocked" aria-pressed="false">Blocked</button>
+          <button data-filter="tier" aria-pressed="false">Tier</button>
+        </div>
+        <button class="btn sm" id="copyBtn">Copy session</button>
+      </div>
+      <ul class="log" id="log" aria-live="polite" aria-label="Detected DOM events and tier traffic"></ul>
+      <p class="tune-note" style="margin-top:8px"><b style="color:var(--ok)">E</b> edge · <b style="color:var(--acc)">F</b> fog · <b style="color:var(--vio)">C</b> cloud</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Rule checks · edge tier</h2><span class="note" id="ruleCount"></span></div>
+      <div id="rules"></div>
+    </section>
+
+  </div>
+
+  <!-- ================= COLUMN 2 — the distributed pipeline ================= -->
+  <div class="col">
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3 · Edge / fog / cloud topology</h2>
+        <button class="btn sm" id="fogBtn">Fog online</button>
+        <button class="btn sm" id="cloudBtn">Cloud online</button>
+      </div>
+
+      <svg class="topo" id="topo" viewBox="0 0 560 170" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="topoTitle">
+        <title id="topoTitle">Three-tier topology: edge device, fog gateway, cloud intelligence</title>
+
+        <line class="link" id="linkEF" x1="146" y1="52" x2="214" y2="52"/>
+        <line class="link" id="linkFC" x1="346" y1="52" x2="414" y2="52"/>
+        <path class="link bypass" id="linkEC" d="M83 68 Q280 130 477 68"/>
+        <text class="bypasslbl" id="linkECLbl" x="280" y="104">edge → cloud direct</text>
+
+        <line class="link peer" x1="250" y1="78" x2="222" y2="126"/>
+        <line class="link peer" x1="280" y1="78" x2="280" y2="126"/>
+        <line class="link peer" x1="310" y1="78" x2="338" y2="126"/>
+
+        <rect class="nodebox edge" id="boxEdge" x="16" y="26" width="130" height="52"/>
+        <text class="nname" x="28" y="46">Edge</text>
+        <text class="nsub"  x="28" y="60" id="tEdgeSub">this browser</text>
+        <text class="nlat"  x="28" y="72" id="tEdgeLat">~2 ms</text>
+
+        <rect class="nodebox fog" id="boxFog" x="214" y="26" width="132" height="52"/>
+        <text class="nname" x="226" y="46">Fog</text>
+        <text class="nsub"  x="226" y="60" id="tFogSub">LAN gateway</text>
+        <text class="nlat"  x="226" y="72" id="tFogLat">~22 ms</text>
+        <text class="offtxt" id="tFogOff" x="280" y="18"></text>
+
+        <rect class="nodebox cloud" id="boxCloud" x="414" y="26" width="132" height="52"/>
+        <text class="nname" x="424" y="46">Cloud</text>
+        <text class="nsub"  x="424" y="60" id="tCloudSub">global intel</text>
+        <text class="nlat"  x="424" y="72" id="tCloudLat">~210 ms</text>
+        <text class="offtxt" id="tCloudOff" x="477" y="18"></text>
+
+        <circle class="peerdot" id="peer0" cx="222" cy="134" r="8"/>
+        <circle class="peerdot" id="peer1" cx="280" cy="134" r="8"/>
+        <circle class="peerdot" id="peer2" cx="338" cy="134" r="8"/>
+        <text class="peerlbl" x="222" y="155" id="peer0l">kiosk-3</text>
+        <text class="peerlbl" x="280" y="155" id="peer1l">laptop-7f</text>
+        <text class="peerlbl" x="338" y="155" id="peer2l">phone-a1</text>
+
+        <g id="topoFlows"></g>
+      </svg>
+
+      <div class="card-head" style="margin:10px 0 7px">
+        <h2>Offload policy</h2>
+        <div class="seg compact" role="group" aria-label="Offload policy">
+          <button data-policy="edge-only" aria-pressed="false">Edge only</button>
+          <button data-policy="adaptive" aria-pressed="true">Adaptive</button>
+          <button data-policy="cloud-first" aria-pressed="false">Cloud first</button>
+        </div>
+      </div>
+      <p class="note" id="policyNote"></p>
+
+      <div class="stats four">
+        <div class="stat"><span>Time to verdict</span><strong id="statLat">—</strong><em id="statLatSub">p50 / last</em></div>
+        <div class="stat"><span>Offload rate</span><strong id="statOffload">0%</strong><em id="statOffloadSub">decisions leaving device</em></div>
+        <div class="stat"><span>Fog cache</span><strong id="statCache">—</strong><em id="statCacheSub">hit rate</em></div>
+        <div class="stat"><span>Cloud queries</span><strong id="statCloudCalls">0</strong><em id="statCloudSub">avoided: 0</em></div>
+        <div class="stat"><span>To fog</span><strong id="statToFog">0 B</strong><em id="statToFogSub">feature vectors</em></div>
+        <div class="stat"><span>To cloud</span><strong id="statToCloud">0 B</strong><em id="statToCloudSub">intel + models</em></div>
+      </div>
+      <p class="tune-note" style="margin-top:9px" id="savedNote"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>4 · Pipeline trace · last decision</h2></div>
+      <div class="trace" id="trace"></div>
+      <div class="trace-sum" id="traceSum"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Policy comparison · this session</h2>
+        <button class="btn sm" id="resetCmpBtn">Clear</button>
+      </div>
+      <table class="ptable">
+        <thead><tr><th>Policy</th><th>Decisions</th><th>Mean ms</th><th>Bytes/min</th><th>Cloud</th></tr></thead>
+        <tbody id="ptable"></tbody>
+      </table>
+      <p class="tune-note" style="margin-top:8px">Switch policy while a scenario runs to fill this in. Edge-only never leaves the device but scores on a 4-feature surrogate; cloud-first is accurate but pays the full round trip on every decision.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Fog node · shared reputation cache</h2><span class="note" id="cacheCount"></span></div>
+      <div id="cacheList"></div>
+      <p class="tune-note" style="margin-top:8px">Peers on the same fog node publish what they see. A domain another device met first is already cached here, so this browser gets the verdict at LAN latency instead of paying for a cloud lookup.</p>
+    </section>
+
+  </div>
+
+  <!-- ================= COLUMN 3 — scoring ================= -->
+  <div class="col">
+
+    <section class="card">
+      <div class="card-head"><h2>5 · Risk score</h2><span class="note" id="verdictTier"></span></div>
+
+      <div class="gauge-wrap">
+        <svg class="gauge" viewBox="0 0 200 118" role="img" aria-labelledby="gaugeTitle">
+          <title id="gaugeTitle">Risk score gauge</title>
+          <path class="track" d="M22 106 A 78 78 0 0 1 178 106"/>
+          <path class="fill" id="gaugeFill" d="M22 106 A 78 78 0 0 1 178 106" stroke="var(--ok)"/>
+          <line class="tick" id="tickIntrusive" x1="0" y1="0" x2="0" y2="0"/>
+          <line class="tick" id="tickSuspicious" x1="0" y1="0" x2="0" y2="0"/>
+          <text class="gauge-val" id="riskNum" x="100" y="96">0</text>
+          <text class="gauge-sub" x="100" y="112">RISK / 100</text>
+        </svg>
+        <div class="verdict">
+          <span class="chip" id="band">Normal</span>
+          <p class="note" id="trustNote"></p>
+          <p class="note" id="deltaNote"></p>
+        </div>
+      </div>
+
+      <div class="components">
+        <div class="comp">
+          <span class="tb edge">edge</span>
+          <span class="lbl">Rules <span class="wl" id="wRuleLbl">0.25</span></span>
+          <div class="bar"><i id="barRule"></i></div><span class="val" id="valRule">0.00</span>
+        </div>
+        <div class="comp">
+          <span class="tb fog">fog</span>
+          <span class="lbl">ML classifier <span class="wl" id="wMlLbl">0.35</span></span>
+          <div class="bar"><i id="barMl"></i></div><span class="val" id="valMl">0.00</span>
+          <span class="srcline" id="mlSrc"></span>
+        </div>
+        <div class="comp">
+          <span class="tb edge">edge</span>
+          <span class="lbl">Anomaly <span class="wl" id="wAnomLbl">0.25</span></span>
+          <div class="bar"><i id="barAnom"></i></div><span class="val" id="valAnom">0.00</span>
+        </div>
+        <div class="comp">
+          <span class="tb cloud">cloud</span>
+          <span class="lbl">Domain intel <span class="wl" id="wIntelLbl">0.15</span></span>
+          <div class="bar"><i id="barIntel"></i></div><span class="val" id="valIntel">0.00</span>
+          <span class="srcline" id="intelSrc"></span>
+        </div>
+      </div>
+
+      <div class="formula" id="formula"></div>
+
+      <div class="spark-wrap">
+        <svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Risk score over time"></svg>
+        <div class="spark-tip" id="sparkTip"></div>
+        <div class="spark-legend">
+          <span><i style="background:var(--bad)"></i>suspicious</span>
+          <span><i style="background:var(--mid)"></i>intrusive</span>
+          <span><i style="background:var(--acc)"></i>risk</span>
+          <span id="sparkRange"></span>
+        </div>
+      </div>
+
+      <p class="explain quiet" id="explain" aria-live="polite">No abnormal ad behaviour detected.</p>
+
+      <div id="alert" role="alertdialog" aria-labelledby="alertHead">
+        <b id="alertHead"></b>
+        <p id="alertBody"></p>
+        <p class="who" id="alertWho"></p>
+        <div class="row">
+          <button class="btn sm" id="backBtn">Go back</button>
+          <button class="btn sm" id="contBtn">Continue anyway</button>
+          <button class="btn sm" id="trustBtn">Trust this site</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Tuning · tier weights</h2>
+        <button class="btn sm" id="baselineBtn" title="Rule 0.30 / ML 0.40 / anomaly 0.30, no cloud intel">Baseline</button>
+        <button class="btn sm" id="resetTuneBtn">Defaults</button>
+      </div>
+      <div class="tune">
+        <div class="tune-row">
+          <label for="sRule">Rules · edge</label>
+          <input type="range" id="sRule" min="0" max="100" value="25">
+          <output id="oRule">0.25</output>
+        </div>
+        <div class="tune-row">
+          <label for="sMl">ML · fog</label>
+          <input type="range" id="sMl" min="0" max="100" value="35">
+          <output id="oMl">0.35</output>
+        </div>
+        <div class="tune-row">
+          <label for="sAnom">Anomaly · edge</label>
+          <input type="range" id="sAnom" min="0" max="100" value="25">
+          <output id="oAnom">0.25</output>
+        </div>
+        <div class="tune-row">
+          <label for="sIntel">Intel · cloud</label>
+          <input type="range" id="sIntel" min="0" max="100" value="15">
+          <output id="oIntel">0.15</output>
+        </div>
+        <div class="hr"></div>
+        <div class="tune-row">
+          <label for="sIntrusive">Intrusive at</label>
+          <input type="range" id="sIntrusive" min="10" max="65" value="40">
+          <output id="oIntrusive">40</output>
+        </div>
+        <div class="tune-row">
+          <label for="sSuspicious">Suspicious at</label>
+          <input type="range" id="sSuspicious" min="45" max="95" value="70">
+          <output id="oSuspicious">70</output>
+        </div>
+      </div>
+      <p class="tune-note" style="margin-top:9px">Weights are renormalised to sum to 1.00, so moving one slider adjusts the others' share. <b>Baseline</b> restores the original three-term score from the report (intel weight 0) for a like-for-like comparison. The escalation floor — a critical rule lifts the score to at least the suspicious threshold — still applies on top, and it is evaluated at the edge.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Behavioural features · 20 s window</h2>
+        <span class="note">click a row</span>
+      </div>
+      <table class="ftable"><tbody id="ftable"></tbody></table>
+      <p class="tune-note" style="margin-top:8px">Extracted at the edge every cycle; the normalised vector is the only thing the fog classifier ever receives. Bar = normalised value fed to the model. Right column = that feature's share of the ML logit.</p>
+    </section>
+
+  </div>
+</div>
+</main>
+
+<p class="footnote">
+  In-browser simulation. Ads are generated inside the sandbox and watched with a real
+  <code>MutationObserver</code>; the feature extraction, rule engine and scoring are the same
+  pipeline the extension runs on live pages. The ML and anomaly scores are fixed-weight
+  stand-ins for the Random Forest and Isolation Forest trained offline — they are not
+  trained models, and no figure here is evidence of real-world accuracy.
+  The fog and cloud tiers are likewise simulated inside this page against the virtual clock:
+  latencies, payload sizes, cache behaviour and peer sightings are synthetic, nothing is sent
+  anywhere, and the file still runs with no network at all. What the tiering demonstrates is the
+  placement decision — which stage of the pipeline runs where, what each tier costs, and how the
+  detector degrades when a tier is unreachable — not measured network performance.
+</p>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-box">
+    <h3 id="helpTitle">Keyboard shortcuts</h3>
+    <p class="note">Drive the whole demo without touching the mouse.</p>
+    <h4>Scenario &amp; protection</h4>
+    <div class="keys">
+      <kbd>1</kbd><span>Normal browsing scenario</span>
+      <kbd>2</kbd><span>Intrusive ads scenario</span>
+      <kbd>3</kbd><span>Malvertising scenario</span>
+      <kbd>Q</kbd><span>Notify mode</span>
+      <kbd>W</kbd><span>Suppress mode</span>
+      <kbd>E</kbd><span>Block mode</span>
+    </div>
+    <h4>Distributed pipeline</h4>
+    <div class="keys">
+      <kbd>4</kbd><span>Edge-only policy</span>
+      <kbd>5</kbd><span>Adaptive policy</span>
+      <kbd>6</kbd><span>Cloud-first policy</span>
+      <kbd>F</kbd><span>Take the fog node down / bring it up</span>
+      <kbd>C</kbd><span>Take the cloud down / bring it up</span>
+    </div>
+    <h4>Injection &amp; view</h4>
+    <div class="keys">
+      <kbd>B</kbd><span>Inject a banner</span>
+      <kbd>P</kbd><span>Inject a pop-up with no click</span>
+      <kbd>O</kbd><span>Inject a full overlay</span>
+      <kbd>V</kbd><span>Inject an auto-play video ad</span>
+      <kbd>R</kbd><span>Inject a redirect chain</span>
+      <kbd>U</kbd><span>Inject an ad from an unknown domain</span>
+      <kbd>Space</kbd><span>Pause / resume</span>
+      <kbd>X</kbd><span>Reset the sandbox</span>
+      <kbd>T</kbd><span>Switch theme</span>
+      <kbd>?</kbd><span>Open or close this panel</span>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="closeHelp">Close</button></div>
+  </div>
+</div>
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   The detection pipeline (features F1-F10, rules R1-R7, the
+   normalisation constants and the risk formula) is kept
+   byte-for-byte equivalent to the original BT0691 demo, so the
+   methodology written up in the report still describes exactly
+   what runs here. What is new is where each stage runs:
+
+     EDGE  (this browser)   feature extraction, rule engine,
+                            anomaly score, all enforcement
+     FOG   (LAN gateway)    Random-Forest classifier, shared
+                            domain-reputation cache, peer
+                            sightings from sibling devices
+     CLOUD (global)         threat intelligence for unseen
+                            domains, model distribution
+
+   The score gains one term for the cloud reputation signal.
+   Set its weight to 0 (the "Baseline" button) and the formula
+   collapses back to the three-term score in the report.
+   ============================================================ */
+
+/* ---------- tiny helpers ---------- */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const bytes = b => b < 1024 ? Math.round(b) + ' B'
+                 : b < 1048576 ? (b / 1024).toFixed(1) + ' KB'
+                 : (b / 1048576).toFixed(2) + ' MB';
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/* ---------- configuration: detection (unchanged) ---------- */
+const WINDOW_MS = 20000;                    // sliding feature window
+const AD_DOMAINS    = ['cdn.adserve-1.example', 'track.pixelads.example', 'promo.clickzone.example'];
+const SHADY_DOMAINS = ['win-prize.evil-a.example', 'sw-update.evil-b.example', 'free-play.evil-c.example'];
+const WILD_DOMAINS  = ['n7-delivery.unknown-x.example', 'px.rotator-44.example', 'cdn9.unseen-host.example'];
+
+const SIZES  = { banner: [200, 44], popup: [150, 100], video: [150, 84] };
+const LABELS = { banner: 'Ad banner', popup: 'Pop-up ad', overlay: 'Full overlay ad', video: '▶ Auto-play video ad' };
+
+/* Feature metadata. `weight` is the ML stand-in's logit weight.
+   `edge` marks the four features cheap enough for the edge-only
+   surrogate classifier to use when no fog node is reachable. */
+const FEATURES = [
+  { id: 'F1',  name: 'Ad frequency',        weight: 1.2, unit: '/min', edge: true,
+    desc: 'Ad elements inserted per minute, measured over the 20-second window. A normal page settles after load; an ad-heavy page keeps injecting.' },
+  { id: 'F2',  name: 'Pop-up frequency',    weight: 2.0, unit: '/min', edge: true,
+    desc: 'Pop-ups per minute. Weighted heavily because legitimate sites rarely open more than one, and almost never without a click.' },
+  { id: 'F3',  name: 'Reappearance',        weight: 1.6, unit: '',
+    desc: 'Ads that came back within 5 seconds of being closed. Re-inserting something the user dismissed is a deliberate act, not a layout quirk.' },
+  { id: 'F4',  name: 'Mean load gap',       weight: 1.0, unit: 's',
+    desc: 'Average seconds between ad insertions. Inverted before scoring: short, regular gaps mean a timer is driving the page. Only counted once at least two ads exist.' },
+  { id: 'F5',  name: 'Unexpected redirects',weight: 2.4, unit: '', edge: true,
+    desc: 'Navigations started without a user gesture. The highest-weighted feature, because a forced redirect is the delivery mechanism for most malvertising.' },
+  { id: 'F6',  name: 'Overlay coverage',    weight: 1.5, unit: '%',
+    desc: 'Share of the viewport covered by non-banner ads. Measures obstruction rather than count: one full-screen overlay is worse than six small banners.' },
+  { id: 'F7',  name: 'Ad density',          weight: 1.0, unit: '%',
+    desc: 'Share of the viewport covered by all visible ads, banners included.' },
+  { id: 'F8',  name: 'Auto-play media',     weight: 0.8, unit: '',
+    desc: 'Ad elements playing media without being asked. Annoying rather than dangerous, so weighted low.' },
+  { id: 'F9',  name: 'Fake close / hijack', weight: 1.8, unit: '', edge: true,
+    desc: 'Ads whose close button does not close them — it opens something instead. A strong fraud signal: no legitimate advertiser builds this.' },
+  { id: 'F10', name: 'Third-party domains', weight: 1.2, unit: '',
+    desc: 'Distinct domains serving ads in the window. Long chains of unfamiliar hosts indicate resold or hijacked inventory.' }
+];
+const LOGIT_BIAS = -4.5;
+const SURROGATE_BIAS = -3.2;                // edge-only fallback classifier
+
+const RULES = [
+  { id: 'R1', text: 'Pop-up opened without a click',  critical: true,
+    why: 'A pop-up with no preceding user gesture. On its own this is enough to escalate to Suspicious, and it is decided at the edge with no offload.' },
+  { id: 'R2', text: '3+ pop-ups in the window',       critical: false,
+    why: 'Volume test. Three or more pop-ups in 20 seconds is far outside normal behaviour.' },
+  { id: 'R3', text: 'Closed ad came back within 5 s', critical: false,
+    why: 'The page re-inserted something the user explicitly dismissed.' },
+  { id: 'R4', text: 'Forced redirect (no gesture)',   critical: true,
+    why: 'Navigation the user did not start. Escalates to Suspicious on its own — this is how malvertising lands — and again needs no network round trip.' },
+  { id: 'R5', text: 'Overlays cover ≥ 30% of page',   critical: false,
+    why: 'Obstruction test: nearly a third of the viewport hidden behind ad overlays.' },
+  { id: 'R6', text: 'Auto-playing ad media',          critical: false,
+    why: 'Media started without being asked.' },
+  { id: 'R7', text: 'Fake close button / hijack',     critical: false,
+    why: 'The close control opens an ad instead of dismissing one.' }
+];
+
+const SCENARIOS = {
+  normal:     'Two static banners from known ad hosts, then nothing. This is the baseline the detector must leave alone — and with nothing happening the edge stops offloading entirely, so the fog link goes quiet.',
+  intrusive:  'An auto-play video, a large overlay, a banner every 3 seconds, and banners that return after you close them. Annoying, but not malicious — the detector should say Intrusive, not Suspicious. The fog classifier does the work here, because no single rule is decisive.',
+  suspicious: 'A banner with a fake close button, pop-ups every 3 seconds with no click behind them, and a 3-domain redirect chain every 7 seconds. Rules R1 and R4 fire, so the edge escalates on its own in milliseconds; the cloud reputation lookup arrives later and only confirms it.'
+};
+
+const MODES = {
+  notify:   'Alerts only. Nothing on the page is touched, so you can see exactly what the detector sees.',
+  suppress: 'Hides advertisement elements once the risk reaches the Intrusive threshold.',
+  block:    'Also removes pop-ups and redirects that had no user gesture behind them, as they are inserted.'
+};
+
+/* ---------- configuration: tiers ---------- */
+const TIERS = {
+  edge:  { label: 'E', lat: [1.2, 3.8] },
+  fog:   { label: 'F', lat: [11, 34] },
+  cloud: { label: 'C', lat: [105, 320] }
+};
+const PAYLOAD = {
+  featureVector: 168,      // 10 normalised floats + window metadata
+  eventBatch:   1420,      // raw window of DOM events, cloud-first path
+  intelQuery:     96,
+  intelReply:    140,
+  modelDelta:   9600       // incremental classifier update pushed cloud → fog
+};
+/* Reputation the cloud threat-intel service returns for a domain. */
+const DOMAIN_REP = {
+  'cdn.adserve-1.example': 0.12, 'track.pixelads.example': 0.22, 'promo.clickzone.example': 0.18,
+  'win-prize.evil-a.example': 0.93, 'sw-update.evil-b.example': 0.88, 'free-play.evil-c.example': 0.81
+};
+const UNKNOWN_REP = 0.46;                   // never-seen host: suspicious but unproven
+const INTEL_TTL      = 30000;               // fog cache freshness
+const ML_REFRESH_MS  = 900;                 // how often the edge asks for a fresh ML verdict
+const ML_STALE_MS    = 2600;                // beyond this the verdict is shown as stale
+const ML_EXPIRE_MS   = 6500;                // beyond this it is dropped for the surrogate
+const CLOUD_BASELINE = 212;                 // mean cloud RTT, for the "latency saved" figure
+const PEERS = ['kiosk-3', 'laptop-7f', 'phone-a1'];
+
+const POLICIES = {
+  'edge-only':   'Nothing leaves the device. Rules, anomaly and a 4-feature surrogate classifier only — fastest and completely private, but it cannot see the full Random Forest or any domain reputation, so borderline pages read lower than they should.',
+  'adaptive':    'The edge decides alone whenever it can: no ad activity, or a critical rule already decisive. Only genuinely uncertain windows are offloaded to the fog classifier, and only unseen domains reach the cloud.',
+  'cloud-first': 'Every window is shipped to the cloud as a raw event batch and classified there. Most accurate view, but it pays a full round trip per decision and sends roughly eight times the bytes — the thing fog computing exists to avoid.'
+};
+
+/* ---------- state ---------- */
+const state = {
+  scenario: 'normal', mode: 'notify', paused: false, speed: 1, policy: 'adaptive',
+  weights:    { rule: 0.25, ml: 0.35, anom: 0.25, intel: 0.15 },
+  thresholds: { intrusive: 40, suspicious: 70 },
+  armed: false, trusted: false, dismissed: false,
+  events: [], removedAt: {}, history: [], slot: 0,
+  stats: { popups: 0, redirects: 0 },
+  logEntries: [], logFilter: 'all',
+  expanded: null, lastBand: 'Normal', lastRisk: 0,
+
+  /* fog tier */
+  fog: {
+    online: true, model: 'rf-2.4.1', inflight: false,
+    ml: { value: 0, at: -1e9, source: 'none', rtt: 0 },
+    cache: new Map(),                      // domain -> { rep, at, by }
+    hits: 0, misses: 0
+  },
+  /* cloud tier */
+  cloud: { online: true, intel: 'ti-2026.11.28', queries: 0, pending: new Set(), pushes: 0 },
+
+  intel: new Map(),                        // domain -> { rep, source, at, stale }
+  net: { toFog: 0, toCloud: 0 },
+  flows: [],                               // in-flight packets, for the topology view
+  trace: [],                               // recent off-device pipeline steps
+  lat: { samples: [], last: 0, tier: 'edge', savedMs: 0, avoided: 0 },
+  decisions: { total: 0, offloaded: 0 },
+  policyStats: {
+    'edge-only':   { n: 0, lat: 0, bytes: 0, cloud: 0, since: 0, active: 0 },
+    'adaptive':    { n: 0, lat: 0, bytes: 0, cloud: 0, since: 0, active: 0 },
+    'cloud-first': { n: 0, lat: 0, bytes: 0, cloud: 0, since: 0, active: 0 }
+  },
+  peerFlash: [0, 0, 0]
+};
+
+/* ============================================================
+   Virtual clock
+   Everything schedules against this rather than wall time, so
+   Pause genuinely freezes the simulation (including the sliding
+   window, every in-flight request and the packet animation) and
+   the speed control is exact rather than a guess.
+   ============================================================ */
+let vnow = 0, lastReal = performance.now();
+const oneShots = [], repeaters = [];
+const clock = () => vnow;
+const after = (ms, fn) => oneShots.push({ at: vnow + ms, fn });
+const every = (ms, fn) => repeaters.push({ ms, next: vnow + ms, fn });
+
+function advanceClock() {
+  const real = performance.now();
+  const delta = real - lastReal;
+  lastReal = real;
+  if (state.paused) return;
+
+  vnow += delta * state.speed;
+
+  for (let i = oneShots.length - 1; i >= 0; i--) {
+    if (oneShots[i].at <= vnow) { const job = oneShots.splice(i, 1)[0]; job.fn(); }
+  }
+  for (const job of repeaters) {
+    if (job.next <= vnow) { job.next = vnow + job.ms; job.fn(); }
+  }
+}
+
+const latency = tier => rnd(TIERS[tier].lat[0], TIERS[tier].lat[1]);
+
+/* ============================================================
+   Sandbox: creating simulated ads
+   ============================================================ */
+const sandbox = $('#sandbox');
+
+function makeAd(kind, options) {
+  const o = options || {};
+  const el = document.createElement('div');
+  const d  = el.dataset;
+
+  d.kind    = kind;
+  d.domain  = o.domain || AD_DOMAINS[0];
+  d.gesture = o.gesture === undefined ? 1 : o.gesture;
+  d.fake    = o.fake || 0;
+  d.auto    = o.auto || 0;
+  d.slot    = o.slot || ('s' + (++state.slot));
+  d.chain   = o.chain || 0;
+  el.className = 'ad ' + kind;
+
+  if (kind === 'redirect') {
+    el.textContent = '↪ redirect → ' + d.domain + ' (chain of ' + d.chain + ')';
+    after(3500, () => el.remove());
+  } else {
+    if (kind === 'overlay') {
+      Object.assign(el.style, { width: '55%', height: '50%', left: '22%', top: '25%' });
+    } else {
+      el.style.width  = SIZES[kind][0] + 'px';
+      el.style.height = SIZES[kind][1] + 'px';
+      el.style.left   = rnd(0, 58) + '%';
+      el.style.top    = rnd(0, 72) + '%';
+    }
+    el.innerHTML =
+      '<span>' + LABELS[kind] + '<span class="src">' + esc(d.domain) + '</span></span>' +
+      '<b class="x" role="button" tabindex="0" aria-label="Close advertisement">×</b>';
+
+    const close = el.querySelector('.x');
+    const onClose = () => {
+      /* A fake close button does not close: it opens a pop-up instead. */
+      if (+d.fake) { makeAd('popup', { gesture: 0, domain: pick(SHADY_DOMAINS) }); return; }
+      el.remove();
+      if (state.scenario === 'intrusive' && kind === 'banner') {
+        after(2000, () => makeAd(kind, { slot: d.slot, domain: d.domain }));
+      }
+    };
+    close.addEventListener('click', onClose);
+    close.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClose(); } });
+  }
+
+  if (state.armed && state.mode !== 'notify' && kind !== 'redirect') el.classList.add('sup');
+  sandbox.appendChild(el);
+  return el;
+}
+
+const trim = (selector, keep) => {
+  const list = sandbox.querySelectorAll(selector);
+  if (list.length > keep) list[0].remove();
+};
+
+/* ============================================================
+   Event log — DOM events and tier traffic in one timeline
+   ============================================================ */
+function addLog(entry) {
+  if (!entry.tier) entry.tier = 'edge';
+  state.logEntries.unshift(entry);
+  if (state.logEntries.length > 240) state.logEntries.pop();
+  renderLog();
+}
+
+function renderLog() {
+  const list = $('#log');
+  const filtered = state.logEntries.filter(e =>
+    state.logFilter === 'all'     ? true :
+    state.logFilter === 'blocked' ? e.severity === 'blocked' :
+    state.logFilter === 'tier'    ? e.tier !== 'edge' :
+    e.severity === 'high' || e.severity === 'mid');
+
+  if (!filtered.length) {
+    list.innerHTML = '<li class="log-empty">nothing matching this filter yet</li>';
+    return;
+  }
+  list.innerHTML = filtered.slice(0, 44).map(e =>
+    '<li class="sev-' + e.severity + '"><span class="ts">' + e.at.toFixed(1) + 's</span>' +
+    '<span class="tr ' + e.tier[0] + '">' + TIERS[e.tier].label + '</span>' +
+    '<span class="what">' + esc(e.text) + '</span></li>').join('');
+}
+
+/* ============================================================
+   MutationObserver — the real detection entry point, at the edge
+   ============================================================ */
+new MutationObserver(mutations => {
+  for (const mutation of mutations) {
+    mutation.addedNodes.forEach(node => {
+      const d = node.dataset;
+      if (!d || !d.kind) return;
+
+      const t = clock();
+      const event = {
+        t, kind: d.kind, domain: d.domain,
+        gesture: +d.gesture, chain: +d.chain,
+        reappeared: state.removedAt[d.slot] !== undefined && t - state.removedAt[d.slot] < 5000
+      };
+      state.events.push(event);
+
+      const unrequested = !event.gesture;
+      const severity = (d.kind === 'redirect' || (d.kind === 'popup' && unrequested)) ? 'high'
+                     : (event.reappeared || +d.fake) ? 'mid' : 'low';
+
+      addLog({
+        at: t / 1000, tier: 'edge', severity,
+        text: d.kind.toUpperCase() + '  ' + d.domain +
+              (unrequested ? '  (no click)' : '') +
+              (event.reappeared ? '  (came back)' : '')
+      });
+
+      /* Block mode removes unrequested pop-ups and redirects on arrival.
+         This is edge enforcement: it runs before any offload could
+         possibly have returned, which is the whole argument for keeping
+         mitigation on-device. */
+      if (state.mode === 'block' && !state.trusted && unrequested &&
+          (d.kind === 'popup' || d.kind === 'redirect')) {
+        node.remove();
+        if (d.kind === 'popup') state.stats.popups++; else state.stats.redirects++;
+        addLog({ at: clock() / 1000, tier: 'edge', severity: 'blocked',
+                 text: 'BLOCKED  ' + d.kind + ' from ' + d.domain + '  (edge, pre-offload)' });
+      }
+    });
+
+    mutation.removedNodes.forEach(node => {
+      if (node.dataset && node.dataset.slot) state.removedAt[node.dataset.slot] = clock();
+    });
+  }
+}).observe(sandbox, { childList: true });
+
+/* ============================================================
+   Feature extraction over the sliding window — edge tier
+   ============================================================ */
+function extractFeatures() {
+  const t = clock();
+  const windowEvents = state.events.filter(e => t - e.t < WINDOW_MS);
+  const perMinute = 60000 / WINDOW_MS;
+
+  const ads       = windowEvents.filter(e => e.kind !== 'redirect');
+  const popups    = windowEvents.filter(e => e.kind === 'popup');
+  const redirects = windowEvents.filter(e => e.kind === 'redirect');
+
+  const gaps = [];
+  for (let i = 1; i < ads.length; i++) gaps.push((ads[i].t - ads[i - 1].t) / 1000);
+
+  const area = sandbox.clientWidth * sandbox.clientHeight || 1;
+  let overlayArea = 0, density = 0, autoplay = 0, fakes = 0;
+  sandbox.querySelectorAll('.ad:not(.sup):not(.redirect)').forEach(el => {
+    const box = el.getBoundingClientRect();
+    const share = (box.width * box.height) / area;
+    density += share;
+    if (el.dataset.kind !== 'banner') overlayArea += share;
+    autoplay += +el.dataset.auto;
+    fakes    += +el.dataset.fake;
+  });
+
+  return {
+    F1: ads.length * perMinute,
+    F2: popups.length * perMinute,
+    F3: ads.filter(e => e.reappeared).length,
+    F4: gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0,
+    F5: redirects.length,
+    F6: Math.min(overlayArea, 1),
+    F7: Math.min(density, 1),
+    F8: autoplay,
+    F9: fakes,
+    F10: new Set(ads.map(e => e.domain)).size,
+    adCount: ads.length,
+    popupCount: popups.length,
+    unrequestedPopups: popups.filter(e => !e.gesture).length,
+    maxChain: Math.max(0, ...redirects.map(r => r.chain)),
+    domains: Array.from(new Set(windowEvents.map(e => e.domain)))
+  };
+}
+
+/* Normalise raw features onto 0-1 for the model. */
+function normalise(f) {
+  return [
+    clamp01(f.F1 / 30),
+    clamp01(f.F2 / 6),
+    clamp01(f.F3 / 3),
+    f.adCount >= 2 ? clamp01(Math.max(0, (8 - f.F4) / 8)) : 0,
+    clamp01(f.F5 / 2),
+    clamp01(f.F6 / 0.4),
+    clamp01(f.F7 / 0.5),
+    clamp01(f.F8),
+    clamp01(f.F9 / 2),
+    clamp01(f.F10 / 6)
+  ];
+}
+
+function evaluateRules(f) {
+  const fired = [
+    f.unrequestedPopups > 0,
+    f.popupCount >= 3,
+    f.F3 > 0,
+    f.F5 > 0,
+    f.F6 >= 0.3,
+    f.F8 > 0,
+    f.F9 > 0
+  ];
+  return { fired, score: clamp01(fired.filter(Boolean).length / 4) };
+}
+
+/* ============================================================
+   Tier plumbing
+   A "flow" is one leg of a request on the wire. Each round trip
+   is modelled as two legs of half the measured RTT, which is
+   what the moving dots on the topology view are showing.
+   ============================================================ */
+function flow(from, to, kind, ms) {
+  state.flows.push({ from, to, kind, start: clock(), end: clock() + Math.max(1, ms) });
+  if (state.flows.length > 60) state.flows.shift();
+}
+
+function roundTrip(from, to, kind, ms, replyKind) {
+  flow(from, to, kind, ms / 2);
+  after(ms / 2, () => flow(to, from, replyKind || 'reply', ms / 2));
+}
+
+function traceSet(tier, text, ms, flag) {
+  state.trace.unshift({ tier, text, ms, flag: flag || '', at: clock() });
+  if (state.trace.length > 5) state.trace.pop();
+}
+
+/* ---------- the classifier offload ---------- */
+function commitMl(vector, source, rtt) {
+  const logit = vector.reduce((acc, x, i) => acc + x * FEATURES[i].weight, LOGIT_BIAS);
+  state.fog.ml = { value: 1 / (1 + Math.exp(-logit)), at: clock(), source, rtt };
+  traceSet(source, 'ML classifier ' + state.fog.model + ' → ' + state.fog.ml.value.toFixed(2), rtt);
+  addLog({ at: clock() / 1000, tier: source, severity: 'low',
+           text: 'ML verdict ' + state.fog.ml.value.toFixed(2) + '  (' + Math.round(rtt) + ' ms, ' + bytes(PAYLOAD.featureVector) + ' up)' });
+}
+
+function requestMl(f) {
+  if (state.fog.inflight) return false;
+  const vector = normalise(f);
+
+  if (state.policy === 'cloud-first') {
+    if (!state.cloud.online) return false;
+    const ms = latency('cloud');
+    state.net.toCloud += PAYLOAD.eventBatch + PAYLOAD.intelReply;
+    state.cloud.queries++;
+    state.fog.inflight = true;
+    roundTrip('edge', 'cloud', 'events', ms);
+    after(ms, () => { state.fog.inflight = false; commitMl(vector, 'cloud', ms); });
+    return true;
+  }
+
+  if (!state.fog.online) return false;
+  const ms = latency('fog');
+  state.net.toFog += PAYLOAD.featureVector + PAYLOAD.intelReply;
+  state.fog.inflight = true;
+  roundTrip('edge', 'fog', 'features', ms);
+  after(ms, () => { state.fog.inflight = false; commitMl(vector, 'fog', ms); });
+  return true;
+}
+
+/* The edge-only fallback: a logistic over the four cheapest
+   features. Deliberately weaker than the full model — that gap
+   is the cost of refusing to offload. */
+function surrogateMl(vector) {
+  let logit = SURROGATE_BIAS;
+  FEATURES.forEach((feature, i) => { if (feature.edge) logit += vector[i] * feature.weight; });
+  return 1 / (1 + Math.exp(-logit));
+}
+
+function mlFor(vector) {
+  const age = clock() - state.fog.ml.at;
+  const fresh = state.fog.ml.at > -1e8 && age < ML_EXPIRE_MS;
+
+  if (state.policy === 'edge-only') {
+    return { value: surrogateMl(vector), tier: 'edge', label: 'edge surrogate · 4 of 10 features', stale: false };
+  }
+  if (fresh) {
+    const where = state.fog.ml.source === 'cloud' ? 'cloud' : 'fog ' + state.fog.model;
+    return {
+      value: state.fog.ml.value, tier: state.fog.ml.source,
+      label: where + ' · ' + Math.round(state.fog.ml.rtt) + ' ms' +
+             (age > ML_STALE_MS ? ' · stale ' + (age / 1000).toFixed(1) + ' s' : ''),
+      stale: age > ML_STALE_MS
+    };
+  }
+  const last = state.lastDecision || {};
+  const reason = state.policy === 'cloud-first'
+    ? (state.cloud.online ? 'awaiting cloud' : 'cloud unreachable')
+    : !state.fog.online ? 'fog unreachable'
+    : last.code === 'local' ? 'edge decided alone, no offload needed'
+    : 'awaiting fog';
+  return { value: surrogateMl(vector), tier: 'edge', label: 'edge surrogate · ' + reason, stale: true };
+}
+
+/* ---------- domain reputation ---------- */
+const reputationOf = domain => DOMAIN_REP[domain] !== undefined ? DOMAIN_REP[domain] : UNKNOWN_REP;
+
+function requestIntel(domain) {
+  if (state.policy === 'edge-only') return;
+  if (state.cloud.pending.has(domain)) return;
+  if (state.cloud.pending.size >= 2) return;              // keep the queue honest
+
+  const cached = state.fog.cache.get(domain);
+  const fresh  = cached && clock() - cached.at < INTEL_TTL;
+
+  /* Fog cache hit — the point of the middle tier. No cloud call at all. */
+  if (state.policy !== 'cloud-first' && state.fog.online && fresh) {
+    const ms = latency('fog');
+    state.fog.hits++;
+    state.lat.avoided++;
+    state.net.toFog += PAYLOAD.intelQuery + PAYLOAD.intelReply;
+    state.cloud.pending.add(domain);
+    roundTrip('edge', 'fog', 'intel', ms);
+    after(ms, () => {
+      state.cloud.pending.delete(domain);
+      const via = cached.by === 'cloud' ? 'fog cache (from cloud intel)'
+                : cached.by ? 'fog cache (peer ' + cached.by + ')' : 'fog cache';
+      state.intel.set(domain, { rep: cached.rep, source: via, at: clock(), stale: false });
+      traceSet('fog', 'reputation ' + domain + ' → ' + cached.rep.toFixed(2) + ' (cache hit)', ms, 'hit');
+      addLog({ at: clock() / 1000, tier: 'fog', severity: cached.rep >= 0.7 ? 'high' : 'low',
+               text: 'CACHE HIT  ' + domain + '  rep ' + cached.rep.toFixed(2) +
+                     (cached.by ? '  via ' + cached.by : '') + '  (' + Math.round(ms) + ' ms, no cloud call)' });
+    });
+    return;
+  }
+
+  /* Cloud is down: serve a stale fog entry rather than nothing. */
+  if (!state.cloud.online) {
+    if (cached && state.fog.online) {
+      const ms = latency('fog');
+      state.cloud.pending.add(domain);
+      roundTrip('edge', 'fog', 'intel', ms);
+      after(ms, () => {
+        state.cloud.pending.delete(domain);
+        state.intel.set(domain, { rep: cached.rep, source: 'fog cache · stale', at: clock(), stale: true });
+        traceSet('fog', 'reputation ' + domain + ' → ' + cached.rep.toFixed(2) + ' (stale, cloud down)', ms, 'stale');
+      });
+    }
+    return;
+  }
+
+  /* Cache miss: the fog node forwards to the cloud, then keeps the answer
+     for every device behind it. */
+  const hop = (state.policy !== 'cloud-first' && state.fog.online) ? latency('fog') : 0;
+  const cloudMs = latency('cloud');
+  const total = hop + cloudMs;
+  state.fog.misses++;
+  state.cloud.queries++;
+  state.net.toCloud += PAYLOAD.intelQuery + PAYLOAD.intelReply;
+  if (hop) state.net.toFog += PAYLOAD.intelQuery + PAYLOAD.intelReply;
+  state.cloud.pending.add(domain);
+
+  if (hop) {
+    flow('edge', 'fog', 'intel', hop / 2);
+    after(hop / 2, () => roundTrip('fog', 'cloud', 'intel', cloudMs));
+    after(hop / 2 + cloudMs, () => flow('fog', 'edge', 'reply', hop / 2));
+  } else {
+    roundTrip('edge', 'cloud', 'intel', cloudMs);
+  }
+
+  after(total, () => {
+    state.cloud.pending.delete(domain);
+    const rep = reputationOf(domain);
+    state.fog.cache.set(domain, { rep, at: clock(), by: 'cloud' });
+    state.intel.set(domain, { rep, source: state.cloud.intel, at: clock(), stale: false });
+    state.lat.cloudAt = clock();
+    state.lat.cloudRtt = total;
+    traceSet('cloud', 'threat intel ' + domain + ' → ' + rep.toFixed(2), total, 'miss');
+    addLog({ at: clock() / 1000, tier: 'cloud', severity: rep >= 0.7 ? 'high' : 'low',
+             text: 'INTEL  ' + domain + '  rep ' + rep.toFixed(2) + '  (' + Math.round(total) + ' ms, cached at fog)' });
+  });
+}
+
+function intelScore(f) {
+  if (state.policy === 'edge-only') {
+    return { value: 0, src: 'disabled · nothing leaves the device', pending: 0, stale: false };
+  }
+  let best = 0, src = '', pending = 0, stale = false;
+  f.domains.forEach(domain => {
+    const resolved = state.intel.get(domain);
+    if (!resolved) { pending++; return; }
+    if (resolved.rep > best) { best = resolved.rep; src = domain + ' · ' + resolved.source; stale = resolved.stale; }
+  });
+  if (!src) {
+    src = pending ? 'resolving ' + pending + ' domain(s)…'
+        : (state.cloud.online ? 'no domains in window' : 'cloud unreachable, cache empty');
+  } else if (pending) {
+    src += '  (+' + pending + ' pending)';
+  }
+  return { value: best, src, pending, stale };
+}
+
+/* ============================================================
+   Scoring — the three original terms plus the cloud signal
+   ============================================================ */
+function score(f) {
+  const n = normalise(f);
+  const mlInfo = mlFor(n);
+  const anomaly = clamp01(Math.sqrt(n.reduce((acc, x) => acc + x * x, 0) / n.length) * 1.2);
+  const rules = evaluateRules(f);
+  const intel = intelScore(f);
+
+  const w = state.weights;
+  let risk = 100 * (w.rule * rules.score + w.ml * mlInfo.value + w.anom * anomaly + w.intel * intel.value);
+
+  /* A critical rule (R1 or R4) lifts the score to at least the
+     Suspicious threshold on its own: one forced redirect matters
+     even when every other signal is quiet. Evaluated at the edge,
+     so this verdict never waits on the network. */
+  const escalated = rules.fired[0] || rules.fired[3];
+  if (escalated) risk = Math.max(risk, state.thresholds.suspicious);
+
+  return {
+    n, ml: mlInfo.value, mlInfo, anomaly, rules, intel, escalated,
+    risk: Math.round(clamp01(risk / 100) * 100),
+    contributions: n.map((x, i) => x * FEATURES[i].weight)
+  };
+}
+
+const bandOf = r => r >= state.thresholds.suspicious ? 'Suspicious'
+                  : r >= state.thresholds.intrusive  ? 'Intrusive' : 'Normal';
+const colourOf = band => band === 'Suspicious' ? 'var(--bad)'
+                       : band === 'Intrusive'  ? 'var(--mid)' : 'var(--ok)';
+
+/* ============================================================
+   Offload decision — when is it worth leaving the device?
+   ============================================================ */
+function offloadDecision(f, s) {
+  if (state.policy === 'edge-only') {
+    return { offload: false, code: 'policy', why: 'policy: nothing leaves the device' };
+  }
+  if (state.policy === 'cloud-first') {
+    return { offload: true, code: 'policy', why: 'policy: every window goes to the cloud' };
+  }
+  if (state.trusted) return { offload: false, code: 'local', why: 'site trusted by the user' };
+  if (s.escalated)   return { offload: false, code: 'local', why: 'critical rule already decisive at the edge' };
+  if (!f.adCount && !f.F5) return { offload: false, code: 'local', why: 'window is empty — nothing to classify' };
+  if (clock() - state.fog.ml.at < ML_REFRESH_MS) {
+    return { offload: false, code: 'fresh', why: 'fog verdict still fresh (' + Math.round(clock() - state.fog.ml.at) + ' ms old)' };
+  }
+  if (!state.fog.online) return { offload: false, code: 'fog-down', why: 'fog unreachable — surrogate at the edge' };
+  return { offload: true, code: 'uncertain', why: 'window is uncertain — asking the fog classifier' };
+}
+
+/* ============================================================
+   Peers and model distribution
+   ============================================================ */
+function peerSighting() {
+  if (!state.fog.online) return;
+  const peer = pick(PEERS);
+  const domain = pick(SHADY_DOMAINS.concat(WILD_DOMAINS));
+  const rep = reputationOf(domain);
+  state.fog.cache.set(domain, { rep, at: clock(), by: peer });
+  state.peerFlash[PEERS.indexOf(peer)] = clock();
+  flow('fog', 'edge', 'peer', 420);
+  addLog({ at: clock() / 1000, tier: 'fog', severity: rep >= 0.7 ? 'mid' : 'low',
+           text: 'PEER  ' + peer + ' flagged ' + domain + '  rep ' + rep.toFixed(2) + '  (cached for this LAN)' });
+}
+
+function modelPush() {
+  if (!state.cloud.online || !state.fog.online) return;
+  const parts = state.fog.model.split('.');
+  parts[2] = String(+parts[2] + 1);
+  state.fog.model = parts.join('.');
+  state.cloud.pushes++;
+  state.net.toCloud += PAYLOAD.modelDelta;
+  flow('cloud', 'fog', 'model', 900);
+  addLog({ at: clock() / 1000, tier: 'cloud', severity: 'low',
+           text: 'MODEL  pushed delta to fog → ' + state.fog.model + '  (' + bytes(PAYLOAD.modelDelta) + ')' });
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+const gaugeFill = $('#gaugeFill');
+const GAUGE_LEN = gaugeFill.getTotalLength ? gaugeFill.getTotalLength() : 245;
+gaugeFill.style.strokeDasharray = GAUGE_LEN;
+gaugeFill.style.strokeDashoffset = GAUGE_LEN;
+
+function placeTick(element, fraction) {
+  const angle = Math.PI * (1 - fraction);
+  const cx = 100, cy = 106, r = 78;
+  element.setAttribute('x1', cx + (r - 9) * Math.cos(angle));
+  element.setAttribute('y1', cy - (r - 9) * Math.sin(angle));
+  element.setAttribute('x2', cx + (r + 9) * Math.cos(angle));
+  element.setAttribute('y2', cy - (r + 9) * Math.sin(angle));
+}
+
+function renderGauge(risk, band) {
+  gaugeFill.style.strokeDashoffset = GAUGE_LEN * (1 - risk / 100);
+  gaugeFill.setAttribute('stroke', colourOf(band));
+  $('#riskNum').textContent = risk;
+  $('#riskNum').setAttribute('fill', colourOf(band));
+  placeTick($('#tickIntrusive'),  state.thresholds.intrusive / 100);
+  placeTick($('#tickSuspicious'), state.thresholds.suspicious / 100);
+}
+
+function renderSparkline() {
+  const svg = $('#spark');
+  const history = state.history;
+  const W = 300, H = 70, TOP = 6, BOTTOM = 64;
+  const y = v => BOTTOM - (v / 100) * (BOTTOM - TOP);
+
+  if (history.length < 2) { svg.innerHTML = ''; $('#sparkRange').textContent = ''; return; }
+
+  const step = W / Math.max(1, history.length - 1);
+  const points = history.map((h, i) => (i * step).toFixed(1) + ',' + y(h.r).toFixed(1));
+  const area = 'M0,' + BOTTOM + ' L' + points.join(' L') + ' L' + W + ',' + BOTTOM + ' Z';
+
+  svg.innerHTML =
+    '<defs><linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="var(--acc)" stop-opacity=".30"/>' +
+      '<stop offset="100%" stop-color="var(--acc)" stop-opacity="0"/>' +
+    '</linearGradient></defs>' +
+    '<rect x="0" y="' + TOP + '" width="' + W + '" height="' + (y(state.thresholds.suspicious) - TOP) +
+      '" fill="var(--bad)" opacity=".07"/>' +
+    '<line x1="0" x2="' + W + '" y1="' + y(state.thresholds.suspicious) + '" y2="' + y(state.thresholds.suspicious) +
+      '" stroke="var(--bad)" stroke-width=".8" stroke-dasharray="3 3" opacity=".65"/>' +
+    '<line x1="0" x2="' + W + '" y1="' + y(state.thresholds.intrusive) + '" y2="' + y(state.thresholds.intrusive) +
+      '" stroke="var(--mid)" stroke-width=".8" stroke-dasharray="3 3" opacity=".65"/>' +
+    '<path d="' + area + '" fill="url(#sparkGrad)"/>' +
+    '<polyline points="' + points.join(' ') + '" fill="none" stroke="var(--acc)" stroke-width="1.6" ' +
+      'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+    '<circle id="sparkDot" r="2.6" fill="var(--acc)" opacity="0"/>';
+
+  const span = (history[history.length - 1].t - history[0].t) / 1000;
+  $('#sparkRange').textContent = 'last ' + span.toFixed(0) + 's';
+}
+
+function renderFeatures(f, s) {
+  const values = [
+    f.F1.toFixed(0) + '/min',
+    f.F2.toFixed(0) + '/min',
+    String(f.F3),
+    f.adCount > 1 ? f.F4.toFixed(1) + 's' : '–',
+    String(f.F5),
+    Math.round(f.F6 * 100) + '%',
+    Math.round(f.F7 * 100) + '%',
+    String(f.F8),
+    String(f.F9),
+    String(f.F10)
+  ];
+  const totalContribution = s.contributions.reduce((a, b) => a + b, 0) || 1;
+  const surrogate = s.mlInfo.tier === 'edge';
+
+  $('#ftable').innerHTML = FEATURES.map((feature, i) => {
+    const norm = s.n[i];
+    const tone = norm >= 0.66 ? 'bad' : norm >= 0.33 ? 'mid' : 'ok';
+    const share = Math.round((s.contributions[i] / totalContribution) * 100);
+    const open = state.expanded === i;
+    const dimmed = surrogate && !feature.edge;
+    return '<tr class="frow" data-index="' + i + '" tabindex="0" role="button" aria-expanded="' + open + '"' +
+        (dimmed ? ' style="opacity:.52"' : '') + '>' +
+        '<td class="fname"><span class="fid">' + feature.id + '</span>' + feature.name +
+          (feature.edge ? '' : '') +
+          '<span class="caret">' + (open ? '▲' : '▼') + '</span></td>' +
+        '<td class="fval">' + values[i] + '</td>' +
+        '<td class="fbar"><div class="bar"><i class="' + tone + '" style="width:' + (norm * 100) + '%"></i></div></td>' +
+        '<td class="fcon">' + (share ? share + '%' : '–') + '</td>' +
+      '</tr>' +
+      (open
+        ? '<tr class="fdetail"><td colspan="4">' + feature.desc +
+          '<br><b>normalised</b> ' + norm.toFixed(2) + ' · <b>model weight</b> ' + feature.weight.toFixed(1) +
+          ' · <b>logit contribution</b> ' + s.contributions[i].toFixed(2) +
+          '<br><b>tier</b> extracted at the edge · ' +
+          (feature.edge ? 'also used by the edge-only surrogate'
+                        : 'needs the full fog classifier' + (surrogate ? ' — <b>currently ignored</b>, no fog verdict in hand' : '')) +
+          '</td></tr>'
+        : '');
+  }).join('');
+}
+
+function renderRules(s) {
+  const firedCount = s.rules.fired.filter(Boolean).length;
+  $('#ruleCount').textContent = firedCount + ' of ' + RULES.length + ' firing';
+  $('#rules').innerHTML = RULES.map((rule, i) => {
+    const on = s.rules.fired[i];
+    return '<div class="rule' + (on ? ' on' : '') + (rule.critical ? ' critical' : '') +
+      '" title="' + esc(rule.why) + '">' +
+      '<span class="mark">' + (on ? '●' : '○') + '</span>' +
+      '<span class="rid">' + rule.id + '</span><span>' + rule.text +
+      (rule.critical ? ' <em style="opacity:.7">· escalates</em>' : '') + '</span></div>';
+  }).join('');
+}
+
+/* ---------- topology ---------- */
+const NODE_XY = { edge: [83, 52], fog: [280, 52], cloud: [477, 52] };
+const FLOW_COLOUR = { reply: 'var(--ok)', model: 'var(--vio)', peer: 'var(--acc)', intel: 'var(--vio)', features: 'var(--acc)', events: 'var(--bad)' };
+
+/* Edge-to-cloud traffic skips the middle tier, so it is drawn on the
+   bypass curve rather than straight through the fog node. */
+const BYPASS = { p0: [83, 68], c: [280, 130], p2: [477, 68] };
+function onBypass(t) {
+  const u = 1 - t;
+  return [
+    u * u * BYPASS.p0[0] + 2 * u * t * BYPASS.c[0] + t * t * BYPASS.p2[0],
+    u * u * BYPASS.p0[1] + 2 * u * t * BYPASS.c[1] + t * t * BYPASS.p2[1]
+  ];
+}
+
+function renderFlows() {
+  const now = clock();
+  state.flows = state.flows.filter(fl => now <= fl.end + 60);
+  const parts = [];
+  for (const fl of state.flows) {
+    const p = clamp01((now - fl.start) / Math.max(1, fl.end - fl.start));
+    const a = NODE_XY[fl.from], b = NODE_XY[fl.to];
+    if (!a || !b) continue;
+    const yOffset = fl.kind === 'reply' ? 7 : -7;
+    let x, y;
+    if ((fl.from === 'edge' && fl.to === 'cloud') || (fl.from === 'cloud' && fl.to === 'edge')) {
+      const point = onBypass(fl.from === 'edge' ? p : 1 - p);
+      x = point[0]; y = point[1] + yOffset * 0.6;
+    } else {
+      x = a[0] + (b[0] - a[0]) * p;
+      y = a[1] + (b[1] - a[1]) * p + yOffset;
+    }
+    parts.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.3" fill="' +
+               (FLOW_COLOUR[fl.kind] || 'var(--acc)') + '" opacity=".92"/>');
+  }
+  $('#topoFlows').innerHTML = parts.join('');
+}
+
+function renderTopo() {
+  const fogOn = state.fog.online, cloudOn = state.cloud.online;
+  const bypassFog = state.policy === 'cloud-first';
+
+  $('#boxFog').setAttribute('class', 'nodebox fog' + (fogOn ? '' : ' off') + (state.fog.inflight && fogOn && !bypassFog ? ' busy' : ''));
+  $('#boxCloud').setAttribute('class', 'nodebox cloud' + (cloudOn ? '' : ' off') + (state.cloud.pending.size ? ' busy' : ''));
+  $('#boxEdge').setAttribute('class', 'nodebox edge');
+
+  $('#linkEF').setAttribute('class', 'link' + (fogOn && !bypassFog ? '' : ' off'));
+  $('#linkFC').setAttribute('class', 'link' + (cloudOn && fogOn && !bypassFog ? '' : ' off'));
+
+  const direct = cloudOn && (bypassFog || !fogOn);
+  $('#linkEC').setAttribute('class', 'link bypass' + (direct ? ' show' : ''));
+  $('#linkECLbl').setAttribute('class', 'bypasslbl' + (direct ? ' show' : ''));
+
+  $('#tFogOff').textContent   = fogOn ? '' : 'UNREACHABLE';
+  $('#tCloudOff').textContent = cloudOn ? '' : 'UNREACHABLE';
+
+  $('#tEdgeSub').textContent  = 'rules · anomaly';
+  $('#tFogSub').textContent   = state.fog.model + ' · ' + state.fog.cache.size + ' cached';
+  $('#tCloudSub').textContent = state.cloud.intel;
+
+  $('#tEdgeLat').textContent  = (state.lat.edgeMs || 2).toFixed(1) + ' ms';
+  $('#tFogLat').textContent   = fogOn ? '~' + Math.round((TIERS.fog.lat[0] + TIERS.fog.lat[1]) / 2) + ' ms RTT' : 'down';
+  $('#tCloudLat').textContent = cloudOn ? '~' + Math.round((TIERS.cloud.lat[0] + TIERS.cloud.lat[1]) / 2) + ' ms RTT' : 'down';
+
+  PEERS.forEach((peer, i) => {
+    const live = clock() - state.peerFlash[i] < 2500 && fogOn;
+    $('#peer' + i).setAttribute('class', 'peerdot' + (live ? ' live' : ''));
+  });
+}
+
+/* ---------- pipeline trace ---------- */
+function renderTrace(f, s, decision) {
+  const steps = [];
+  steps.push({ tier: 'edge', text: 'extract 10 features · ' + f.adCount + ' ad(s), ' + f.F5 + ' redirect(s) in 20 s',
+               ms: (state.lat.edgeMs || 2) * 0.55 });
+  steps.push({ tier: 'edge', text: 'rule engine R1–R7 · ' + s.rules.fired.filter(Boolean).length + ' firing' +
+               (s.escalated ? ' (critical)' : ''), ms: (state.lat.edgeMs || 2) * 0.25 });
+  steps.push({ tier: 'edge', text: 'anomaly score → ' + s.anomaly.toFixed(2), ms: (state.lat.edgeMs || 2) * 0.20 });
+
+  if (!decision.offload) steps.push({ tier: 'edge', text: 'offload skipped — ' + decision.why, ms: 0, skip: true });
+
+  state.trace.slice(0, 3).forEach(step => steps.push({ tier: step.tier, text: step.text, ms: step.ms }));
+
+  $('#trace').innerHTML = steps.map((step, i) =>
+    '<div class="tstep' + (step.skip ? ' skip' : '') + (i === steps.length - 1 ? ' fresh' : '') + '">' +
+      '<span class="tb ' + step.tier + '">' + step.tier + '</span>' +
+      '<span class="txt">' + esc(step.text) + '</span>' +
+      '<span class="ms">' + (step.ms ? step.ms.toFixed(1) + ' ms' : 'saved') + '</span>' +
+    '</div>').join('');
+
+  const total = state.lat.last;
+  $('#traceSum').innerHTML =
+    'verdict in <b>' + total.toFixed(1) + ' ms</b> at the <b>' + state.lat.tier + '</b> tier · ' +
+    'cloud-first baseline <b>~' + CLOUD_BASELINE + ' ms</b> · ' +
+    'saved so far <b>' + (state.lat.savedMs / 1000).toFixed(1) + ' s</b>';
+}
+
+/* ---------- tier telemetry ---------- */
+function percentile(list, p) {
+  if (!list.length) return 0;
+  const sorted = list.slice().sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+}
+
+function renderTelemetry() {
+  const samples = state.lat.samples;
+  $('#statLat').textContent = samples.length ? percentile(samples, 0.5).toFixed(1) + ' ms' : '—';
+  $('#statLatSub').textContent = 'p50 · last ' + state.lat.last.toFixed(1) + ' ms';
+
+  const rate = state.decisions.total ? state.decisions.offloaded / state.decisions.total : 0;
+  $('#statOffload').textContent = Math.round(rate * 100) + '%';
+  $('#statOffloadSub').textContent = state.decisions.offloaded + ' of ' + state.decisions.total + ' decisions';
+
+  const lookups = state.fog.hits + state.fog.misses;
+  $('#statCache').textContent = lookups ? Math.round((state.fog.hits / lookups) * 100) + '%' : '—';
+  $('#statCacheSub').textContent = state.fog.hits + ' hit / ' + state.fog.misses + ' miss';
+
+  $('#statCloudCalls').textContent = state.cloud.queries;
+  $('#statCloudSub').textContent = 'avoided by fog: ' + state.lat.avoided;
+
+  $('#statToFog').textContent = bytes(state.net.toFog);
+  $('#statToFogSub').textContent = 'feature vectors + intel';
+  $('#statToCloud').textContent = bytes(state.net.toCloud);
+  $('#statToCloudSub').textContent = 'intel + ' + state.cloud.pushes + ' model push(es)';
+
+  $('#savedNote').innerHTML =
+    'Latency saved against sending every decision to the cloud: <b>' + (state.lat.savedMs / 1000).toFixed(1) +
+    ' s</b> over ' + state.decisions.total + ' decisions. Bytes kept off the WAN by the fog cache: <b>' +
+    bytes(state.lat.avoided * (PAYLOAD.intelQuery + PAYLOAD.intelReply)) + '</b>.';
+
+  $('#health').innerHTML =
+    '<span class="tb edge">edge</span><b>live</b><span>·</span>' +
+    '<span class="tb fog">fog</span><b>' + (state.fog.online ? state.fog.model : 'down') + '</b><span>·</span>' +
+    '<span class="tb cloud">cloud</span><b>' + (state.cloud.online ? state.cloud.intel : 'down') + '</b>';
+}
+
+function renderPolicyTable() {
+  const names = { 'edge-only': 'Edge only', 'adaptive': 'Adaptive', 'cloud-first': 'Cloud first' };
+  $('#ptable').innerHTML = Object.keys(names).map(key => {
+    const st = state.policyStats[key];
+    const mean = st.n ? (st.lat / st.n).toFixed(1) : '—';
+    const perMin = st.active > 0 ? bytes(st.bytes / (st.active / 60000)) : '—';
+    return '<tr class="' + (key === state.policy ? 'cur' : '') + '">' +
+      '<td>' + names[key] + '</td><td>' + st.n + '</td><td>' + mean + '</td>' +
+      '<td>' + perMin + '</td><td>' + st.cloud + '</td></tr>';
+  }).join('');
+}
+
+function renderCache() {
+  const entries = Array.from(state.fog.cache.entries())
+    .sort((a, b) => b[1].at - a[1].at).slice(0, 7);
+  $('#cacheCount').textContent = state.fog.cache.size + ' entr' + (state.fog.cache.size === 1 ? 'y' : 'ies');
+  if (!entries.length) {
+    $('#cacheList').innerHTML = '<p class="note" style="font-style:italic;color:var(--faint)">empty — no domain has been looked up yet</p>';
+    return;
+  }
+  $('#cacheList').innerHTML = entries.map(([domain, entry]) => {
+    const age = (clock() - entry.at) / 1000;
+    const stale = clock() - entry.at > INTEL_TTL;
+    const tone = entry.rep >= 0.7 ? 'bad' : entry.rep >= 0.4 ? 'mid' : 'ok';
+    return '<div class="comp" style="grid-template-columns:1fr 54px 34px;gap:8px">' +
+      '<span class="lbl" title="' + esc(domain) + '" style="font:11.5px var(--mono)">' + esc(domain) + '</span>' +
+      '<span class="wl" style="text-align:right">' + (stale ? 'stale ' : '') + age.toFixed(0) + 's</span>' +
+      '<span class="val" style="color:var(--' + tone + ')">' + entry.rep.toFixed(2) + '</span>' +
+      '<span class="srcline">' + esc(entry.by === 'cloud' ? 'from cloud threat intel' : 'sighted by peer ' + entry.by) + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+function buildExplanation(f, s) {
+  const reasons = [];
+  if (f.unrequestedPopups) reasons.push('opened ' + f.unrequestedPopups + ' pop-up(s) without your click');
+  if (f.F5)   reasons.push('redirected ' + f.F5 + ' time(s) through up to ' + f.maxChain + ' domains');
+  if (f.F3)   reasons.push('re-inserted ads you closed');
+  if (f.F6 >= 0.3) reasons.push('covered ' + Math.round(f.F6 * 100) + '% of the page with overlays');
+  if (f.F8)   reasons.push('started auto-playing ad media');
+  if (f.F9)   reasons.push('used fake close buttons');
+  if (s.intel.value >= 0.7) reasons.push('served ads from a host rated ' + s.intel.value.toFixed(2) + ' by threat intelligence');
+
+  if (!reasons.length && s.risk >= state.thresholds.intrusive) {
+    let top = 0;
+    for (let i = 1; i < s.contributions.length; i++) if (s.contributions[i] > s.contributions[top]) top = i;
+    reasons.push('shows unusually high "' + FEATURES[top].name.toLowerCase() + '"');
+  }
+  return reasons.length ? 'This page ' + reasons.join(', ') + '.' : 'No abnormal ad behaviour detected.';
+}
+
+/* ---------- toasts ---------- */
+function toast(message, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind ? ' ' + kind : '');
+  el.textContent = message;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/* ============================================================
+   Main update loop
+   ============================================================ */
+let lastHistoryAt = -1e9;
+let lastNetTotal = 0, lastCloudQueries = 0, lastUpdateClock = 0;
+
+function update() {
+  /* ---- edge stage: always local, always first ---- */
+  state.lat.edgeMs = rnd(TIERS.edge.lat[0], TIERS.edge.lat[1]);
+
+  const f = extractFeatures();
+  let s = score(f);
+  const decision = offloadDecision(f, s);
+  state.lastDecision = decision;
+
+  /* ---- offload stage ---- */
+  if (decision.offload) {
+    const sent = requestMl(f);
+    if (sent) state.decisions.offloaded++;
+  }
+  if (state.policy !== 'edge-only') f.domains.forEach(requestIntel);
+
+  /* The verdict is formed from whatever has come back, so re-score
+     after any result that landed this cycle. */
+  s = score(f);
+  const band = bandOf(s.risk);
+
+  /* ---- time to verdict: edge cost plus the RTT of the highest
+     tier that actually contributed to the number on screen ---- */
+  let verdictTier = 'edge', extra = 0;
+  if (s.mlInfo.tier === 'fog')   { verdictTier = 'fog';   extra = state.fog.ml.rtt; }
+  if (s.mlInfo.tier === 'cloud') { verdictTier = 'cloud'; extra = state.fog.ml.rtt; }
+  /* The cloud only counts towards time-to-verdict while its answer is
+     what the score is actually standing on — a lookup that landed two
+     seconds ago is cached knowledge, not latency the user waited for. */
+  if (s.intel.value > 0 && state.weights.intel > 0 && state.lat.cloudAt !== undefined &&
+      clock() - state.lat.cloudAt < 1500) {
+    verdictTier = 'cloud';
+    extra = Math.max(extra, state.lat.cloudRtt || CLOUD_BASELINE);
+  }
+  if (s.escalated) { verdictTier = 'edge'; extra = 0; }   // critical rule: decided on-device
+
+  state.lat.last = state.lat.edgeMs + extra;
+  state.lat.tier = verdictTier;
+  state.lat.samples.push(state.lat.last);
+  if (state.lat.samples.length > 80) state.lat.samples.shift();
+  state.decisions.total++;
+  if (verdictTier !== 'cloud') state.lat.savedMs += Math.max(0, CLOUD_BASELINE - state.lat.last);
+
+  /* ---- per-policy accounting ---- */
+  const st = state.policyStats[state.policy];
+  const netTotal = state.net.toFog + state.net.toCloud;
+  st.n++;
+  st.lat += state.lat.last;
+  st.bytes += Math.max(0, netTotal - lastNetTotal);
+  st.cloud += Math.max(0, state.cloud.queries - lastCloudQueries);
+  st.active += Math.max(0, clock() - lastUpdateClock);
+  lastNetTotal = netTotal;
+  lastCloudQueries = state.cloud.queries;
+  lastUpdateClock = clock();
+
+  /* ---- protection arming (edge enforcement) ---- */
+  if (!state.trusted && state.mode !== 'notify' && s.risk >= state.thresholds.intrusive) state.armed = true;
+  if (state.armed && state.mode !== 'notify') {
+    sandbox.querySelectorAll('.ad:not(.redirect)').forEach(el => el.classList.add('sup'));
+  }
+  const hidden = sandbox.querySelectorAll('.ad.sup').length;
+  sandbox.classList.toggle('hiding', hidden > 0);
+  sandbox.classList.toggle('alarm', band === 'Suspicious' && !state.trusted);
+
+  /* ---- gauge, band, components ---- */
+  renderGauge(s.risk, band);
+  const chip = $('#band');
+  chip.textContent = band;
+  chip.style.background = colourOf(band);
+  $('#verdictTier').innerHTML = 'decided at <b>' + verdictTier + '</b> · ' + state.lat.last.toFixed(1) + ' ms';
+
+  const comps = [['Rule', s.rules.score], ['Ml', s.ml], ['Anom', s.anomaly], ['Intel', s.intel.value]];
+  comps.forEach(([key, value]) => {
+    $('#val' + key).textContent = value.toFixed(2);
+    const bar = $('#bar' + key);
+    bar.style.width = (value * 100) + '%';
+    bar.className = value >= 0.66 ? 'bad' : value >= 0.33 ? 'mid' : 'ok';
+  });
+  $('#mlSrc').textContent = s.mlInfo.label;
+  $('#mlSrc').style.color = s.mlInfo.stale ? 'var(--mid)' : 'var(--faint)';
+  $('#intelSrc').textContent = s.intel.src;
+  $('#intelSrc').style.color = s.intel.stale ? 'var(--mid)' : 'var(--faint)';
+
+  /* ---- live formula with the actual numbers substituted ---- */
+  const w = state.weights;
+  $('#formula').innerHTML =
+    'R = 100 × (' +
+    '<b>' + w.rule.toFixed(2) + '</b>·' + s.rules.score.toFixed(2) + ' + ' +
+    '<b>' + w.ml.toFixed(2)   + '</b>·' + s.ml.toFixed(2) + ' + ' +
+    '<b>' + w.anom.toFixed(2) + '</b>·' + s.anomaly.toFixed(2) + ' + ' +
+    '<b>' + w.intel.toFixed(2) + '</b>·' + s.intel.value.toFixed(2) + ')' +
+    (s.escalated ? ' → floor ' + state.thresholds.suspicious : '') +
+    ' <span class="eq">= ' + s.risk + '</span>';
+
+  /* ---- history + sparkline ---- */
+  if (clock() - lastHistoryAt > 450) {
+    lastHistoryAt = clock();
+    state.history.push({ t: clock(), r: s.risk, tier: verdictTier });
+    if (state.history.length > 90) state.history.shift();
+    renderSparkline();
+  }
+
+  /* ---- trend ---- */
+  const earlier = state.history.length > 10 ? state.history[state.history.length - 11].r : s.risk;
+  const delta = s.risk - earlier;
+  $('#deltaNote').textContent = Math.abs(delta) < 2 ? 'steady'
+    : (delta > 0 ? '▲ rising ' : '▼ falling ') + Math.abs(delta) + ' pts';
+
+  /* ---- explanation + alert ---- */
+  const explanation = buildExplanation(f, s);
+  const explainEl = $('#explain');
+  explainEl.textContent = explanation;
+  explainEl.className = 'explain' + (s.risk < state.thresholds.intrusive ? ' quiet' : '');
+
+  const showAlert = band === 'Suspicious' && !state.trusted && !state.dismissed;
+  $('#alert').classList.toggle('show', showAlert);
+  $('#alertHead').textContent = 'Risk ' + s.risk + '/100 · Suspicious';
+  $('#alertBody').textContent = explanation;
+  $('#alertWho').textContent = s.escalated
+    ? 'Raised by the edge tier on a critical rule, ' + state.lat.last.toFixed(1) + ' ms after the event — no network round trip involved.'
+    : 'Raised after the ' + verdictTier + ' tier returned, ' + state.lat.last.toFixed(1) + ' ms end to end.';
+
+  $('#trustNote').textContent = state.trusted ? 'Trusted site — protection paused' : '';
+  $('#statusDot').className = 'dot' + (band === 'Suspicious' ? ' bad' : band === 'Intrusive' ? ' mid' : '');
+
+  /* ---- stats ---- */
+  $('#statHidden').textContent    = hidden;
+  $('#statPopups').textContent    = state.stats.popups;
+  $('#statRedirects').textContent = state.stats.redirects;
+
+  renderFeatures(f, s);
+  renderRules(s);
+  renderTopo();
+  renderTrace(f, s, decision);
+  renderTelemetry();
+  renderPolicyTable();
+  renderCache();
+
+  /* ---- announce a band change once, rather than every frame ---- */
+  if (band !== state.lastBand) {
+    if (band === 'Suspicious') toast('Risk crossed into Suspicious (' + s.risk + '/100) · decided at the ' + verdictTier + ' tier', 'bad');
+    else if (band === 'Normal' && state.lastBand !== 'Normal') toast('Back to Normal', 'ok');
+    state.lastBand = band;
+  }
+  state.lastRisk = s.risk;
+}
+
+/* ============================================================
+   Scenarios
+   ============================================================ */
+function resetSandbox() {
+  oneShots.length = 0;
+  repeaters.length = 0;
+  sandbox.querySelectorAll('.ad').forEach(el => el.remove());
+  state.events = [];
+  state.removedAt = {};
+  state.history = [];
+  state.logEntries = [];
+  state.stats = { popups: 0, redirects: 0 };
+  state.armed = false;
+  state.trusted = false;
+  state.dismissed = false;
+  state.lastBand = 'Normal';
+  state.flows = [];
+  state.trace = [];
+  state.intel = new Map();
+  state.cloud.pending = new Set();
+  state.fog.ml = { value: 0, at: -1e9, source: 'none', rtt: 0 };
+  state.fog.inflight = false;
+  sandbox.classList.remove('hiding', 'alarm');
+  renderLog();
+  startBackgroundJobs();
+}
+
+/* Peer sightings and model distribution keep running across scenarios;
+   they are properties of the fog deployment, not of the page. */
+function startBackgroundJobs() {
+  every(11000, peerSighting);
+  every(45000, modelPush);
+}
+
+function runScenario(name) {
+  resetSandbox();
+  state.scenario = name;
+  $$('[data-scenario]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scenario === name)));
+  $('#scenarioNote').textContent = SCENARIOS[name];
+
+  if (name === 'normal') {
+    makeAd('banner');
+    makeAd('banner', { domain: AD_DOMAINS[1] });
+  }
+
+  if (name === 'intrusive') {
+    makeAd('video',   { auto: 1, domain: AD_DOMAINS[1] });
+    makeAd('overlay', { domain: AD_DOMAINS[2] });
+    every(3000, () => { makeAd('banner', { domain: pick(AD_DOMAINS) }); trim('.ad.banner', 8); });
+    every(6500, () => {
+      const closers = sandbox.querySelectorAll('.ad.banner .x');
+      if (closers.length) pick(Array.prototype.slice.call(closers)).click();
+    });
+  }
+
+  if (name === 'suspicious') {
+    makeAd('banner', { fake: 1, domain: SHADY_DOMAINS[1] });
+    every(3000, () => { makeAd('popup', { gesture: 0, domain: pick(SHADY_DOMAINS) }); trim('.ad.popup', 5); });
+    every(7000, () => makeAd('redirect', { gesture: 0, chain: 3, domain: pick(SHADY_DOMAINS) }));
+  }
+}
+
+/* ============================================================
+   Controls
+   ============================================================ */
+function setMode(mode) {
+  state.mode = mode;
+  $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  $('#modeNote').textContent = MODES[mode];
+  if (mode === 'notify') {
+    state.armed = false;
+    sandbox.querySelectorAll('.sup').forEach(el => el.classList.remove('sup'));
+  }
+}
+
+function setPolicy(policy) {
+  state.policy = policy;
+  $$('[data-policy]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.policy === policy)));
+  $('#policyNote').textContent = POLICIES[policy];
+  /* A policy change invalidates the verdict in hand: edge-only must not
+     keep quoting a fog number it is no longer allowed to fetch. */
+  state.fog.ml = { value: 0, at: -1e9, source: 'none', rtt: 0 };
+  state.fog.inflight = false;
+  addLog({ at: clock() / 1000, tier: 'edge', severity: 'low', text: 'POLICY  ' + policy });
+}
+
+function setSpeed(speed) {
+  state.speed = speed;
+  $$('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speed)));
+}
+
+function setPaused(paused) {
+  state.paused = paused;
+  const button = $('#pauseBtn');
+  button.textContent = paused ? '▶ Resume' : '⏸ Pause';
+  button.setAttribute('aria-pressed', String(paused));
+  button.classList.toggle('on', paused);
+}
+
+function setTier(tier, online) {
+  state[tier].online = online;
+  const button = $('#' + tier + 'Btn');
+  button.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + (online ? ' online' : ' DOWN');
+  button.classList.toggle('down', !online);
+  if (!online) {
+    state.cloud.pending = new Set();
+    if (tier === 'fog') { state.fog.inflight = false; state.fog.ml.at = -1e9; }
+  }
+  addLog({ at: clock() / 1000, tier: tier, severity: online ? 'low' : 'mid',
+           text: tier.toUpperCase() + (online ? '  back online' : '  unreachable — degrading') });
+  toast(tier === 'fog'
+    ? (online ? 'Fog node back — full classifier available' : 'Fog node down — edge surrogate only')
+    : (online ? 'Cloud back — fresh threat intel' : 'Cloud down — fog serving cached intel'),
+    online ? 'ok' : 'bad');
+}
+
+/* Weights are renormalised so they always sum to 1.00. */
+function syncWeights() {
+  const raw = {
+    rule: +$('#sRule').value, ml: +$('#sMl').value,
+    anom: +$('#sAnom').value, intel: +$('#sIntel').value
+  };
+  const total = raw.rule + raw.ml + raw.anom + raw.intel || 1;
+  state.weights = {
+    rule: raw.rule / total, ml: raw.ml / total,
+    anom: raw.anom / total, intel: raw.intel / total
+  };
+
+  $('#oRule').textContent  = state.weights.rule.toFixed(2);
+  $('#oMl').textContent    = state.weights.ml.toFixed(2);
+  $('#oAnom').textContent  = state.weights.anom.toFixed(2);
+  $('#oIntel').textContent = state.weights.intel.toFixed(2);
+  $('#wRuleLbl').textContent  = state.weights.rule.toFixed(2);
+  $('#wMlLbl').textContent    = state.weights.ml.toFixed(2);
+  $('#wAnomLbl').textContent  = state.weights.anom.toFixed(2);
+  $('#wIntelLbl').textContent = state.weights.intel.toFixed(2);
+}
+
+function syncThresholds() {
+  let intrusive  = +$('#sIntrusive').value;
+  let suspicious = +$('#sSuspicious').value;
+  /* Keep the bands ordered whichever slider moved. */
+  if (suspicious <= intrusive) { suspicious = intrusive + 5; $('#sSuspicious').value = suspicious; }
+  state.thresholds = { intrusive, suspicious };
+  $('#oIntrusive').textContent  = intrusive;
+  $('#oSuspicious').textContent = suspicious;
+}
+
+/* ---------- theme ---------- */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem('bt0691-theme', theme); } catch (e) { /* storage may be unavailable */ }
+}
+function cycleTheme() {
+  const order = ['auto', 'light', 'dark'];
+  const current = document.documentElement.getAttribute('data-theme') || 'auto';
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  applyTheme(next);
+  toast('Theme: ' + next);
+}
+
+/* ---------- session export ---------- */
+function copySession() {
+  const f = extractFeatures();
+  const s = score(f);
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    scenario: state.scenario,
+    mode: state.mode,
+    offloadPolicy: state.policy,
+    weights: state.weights,
+    thresholds: state.thresholds,
+    currentRisk: s.risk,
+    band: bandOf(s.risk),
+    components: {
+      rules: +s.rules.score.toFixed(3), ml: +s.ml.toFixed(3),
+      anomaly: +s.anomaly.toFixed(3), intel: +s.intel.value.toFixed(3)
+    },
+    mlSource: s.mlInfo.label,
+    intelSource: s.intel.src,
+    tiers: {
+      edge:  { online: true, role: 'features + rules + anomaly + enforcement' },
+      fog:   { online: state.fog.online, model: state.fog.model,
+               cacheSize: state.fog.cache.size, hits: state.fog.hits, misses: state.fog.misses },
+      cloud: { online: state.cloud.online, intel: state.cloud.intel,
+               queries: state.cloud.queries, modelPushes: state.cloud.pushes }
+    },
+    telemetry: {
+      decisions: state.decisions.total,
+      offloaded: state.decisions.offloaded,
+      offloadRate: state.decisions.total ? +(state.decisions.offloaded / state.decisions.total).toFixed(3) : 0,
+      verdictTier: state.lat.tier,
+      lastVerdictMs: +state.lat.last.toFixed(2),
+      p50Ms: +percentile(state.lat.samples, 0.5).toFixed(2),
+      p95Ms: +percentile(state.lat.samples, 0.95).toFixed(2),
+      cloudCallsAvoidedByFog: state.lat.avoided,
+      latencySavedMs: Math.round(state.lat.savedMs),
+      bytesToFog: state.net.toFog,
+      bytesToCloud: state.net.toCloud
+    },
+    policyComparison: state.policyStats,
+    fogCache: Array.from(state.fog.cache.entries()).map(([domain, entry]) => ({
+      domain, reputation: entry.rep, ageMs: Math.round(clock() - entry.at), learnedFrom: entry.by
+    })),
+    features: FEATURES.map((feature, i) => ({
+      id: feature.id, name: feature.name, tier: 'edge',
+      usedByEdgeSurrogate: !!feature.edge,
+      raw: +f[feature.id].toFixed(3), normalised: +s.n[i].toFixed(3),
+      weight: feature.weight, contribution: +s.contributions[i].toFixed(3)
+    })),
+    rulesFired: RULES.filter((r, i) => s.rules.fired[i]).map(r => r.id + ' ' + r.text),
+    riskHistory: state.history.map(h => ({ t: +(h.t / 1000).toFixed(1), risk: h.r, tier: h.tier })),
+    events: state.events.map(e => ({ t: +(e.t / 1000).toFixed(1), kind: e.kind, domain: e.domain, gesture: e.gesture, reappeared: e.reappeared })),
+    blocked: state.stats
+  };
+  const text = JSON.stringify(payload, null, 2);
+
+  const fallback = () => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); toast('Session JSON copied', 'ok'); }
+    catch (e) { toast('Could not copy — check the console'); console.log(text); }
+    area.remove();
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast('Session JSON copied', 'ok'), fallback);
+  } else { fallback(); }
+}
+
+/* ============================================================
+   Wiring
+   ============================================================ */
+$('#scenarioNote').textContent = SCENARIOS.normal;
+$('#modeNote').textContent = MODES.notify;
+$('#policyNote').textContent = POLICIES.adaptive;
+
+const INJECTIONS = {
+  'banner':    () => makeAd('banner', { domain: pick(AD_DOMAINS) }),
+  'popup-ok':  () => makeAd('popup',  { gesture: 1, domain: AD_DOMAINS[0] }),
+  'popup-bad': () => makeAd('popup',  { gesture: 0, domain: pick(SHADY_DOMAINS) }),
+  'overlay':   () => makeAd('overlay',{ domain: AD_DOMAINS[2] }),
+  'video':     () => makeAd('video',  { auto: 1, domain: AD_DOMAINS[1] }),
+  'redirect':  () => makeAd('redirect', { gesture: 0, chain: 3, domain: pick(SHADY_DOMAINS) }),
+  'fake':      () => makeAd('banner', { fake: 1, domain: SHADY_DOMAINS[1] }),
+  'unknown':   () => makeAd('banner', { domain: pick(WILD_DOMAINS) })
+};
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-scenario],[data-mode],[data-speed],[data-filter],[data-inject],[data-policy]');
+  if (!target) return;
+  const d = target.dataset;
+
+  if (d.scenario) runScenario(d.scenario);
+  if (d.mode)     setMode(d.mode);
+  if (d.policy)   setPolicy(d.policy);
+  if (d.speed)    setSpeed(Number(d.speed));
+  if (d.filter) {
+    state.logFilter = d.filter;
+    $$('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === d.filter)));
+    renderLog();
+  }
+  if (d.inject) INJECTIONS[d.inject]();
+});
+
+/* Feature rows expand to explain themselves. */
+$('#ftable').addEventListener('click', event => {
+  const row = event.target.closest('.frow');
+  if (!row) return;
+  const index = Number(row.dataset.index);
+  state.expanded = state.expanded === index ? null : index;
+});
+$('#ftable').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const row = event.target.closest('.frow');
+  if (!row) return;
+  event.preventDefault();
+  const index = Number(row.dataset.index);
+  state.expanded = state.expanded === index ? null : index;
+});
+
+$('#pauseBtn').addEventListener('click', () => setPaused(!state.paused));
+$('#themeBtn').addEventListener('click', cycleTheme);
+$('#resetBtn').addEventListener('click', () => runScenario(state.scenario));
+$('#copyBtn').addEventListener('click', copySession);
+$('#fogBtn').addEventListener('click', () => setTier('fog', !state.fog.online));
+$('#cloudBtn').addEventListener('click', () => setTier('cloud', !state.cloud.online));
+
+$('#resetCmpBtn').addEventListener('click', () => {
+  Object.keys(state.policyStats).forEach(key => {
+    state.policyStats[key] = { n: 0, lat: 0, bytes: 0, cloud: 0, since: 0, active: 0 };
+  });
+  toast('Policy comparison cleared');
+});
+
+$('#backBtn').addEventListener('click', () => { runScenario('normal'); setPaused(false); });
+$('#contBtn').addEventListener('click', () => { state.dismissed = true; toast('Alert dismissed for this session'); });
+$('#trustBtn').addEventListener('click', () => {
+  state.trusted = true;
+  state.armed = false;
+  sandbox.querySelectorAll('.sup').forEach(el => el.classList.remove('sup'));
+  toast('Site trusted — protection paused');
+});
+
+['sRule', 'sMl', 'sAnom', 'sIntel'].forEach(id => $('#' + id).addEventListener('input', syncWeights));
+['sIntrusive', 'sSuspicious'].forEach(id => $('#' + id).addEventListener('input', syncThresholds));
+
+$('#resetTuneBtn').addEventListener('click', () => {
+  $('#sRule').value = 25; $('#sMl').value = 35; $('#sAnom').value = 25; $('#sIntel').value = 15;
+  $('#sIntrusive').value = 40; $('#sSuspicious').value = 70;
+  syncWeights(); syncThresholds();
+  toast('Tuning reset to the tiered defaults');
+});
+$('#baselineBtn').addEventListener('click', () => {
+  $('#sRule').value = 30; $('#sMl').value = 40; $('#sAnom').value = 30; $('#sIntel').value = 0;
+  $('#sIntrusive').value = 40; $('#sSuspicious').value = 70;
+  syncWeights(); syncThresholds();
+  toast('Report baseline: 0.30 / 0.40 / 0.30, cloud intel off', 'info');
+});
+
+/* ---------- help modal ---------- */
+const helpModal = $('#helpModal');
+const toggleHelp = force => {
+  const show = force === undefined ? !helpModal.classList.contains('show') : force;
+  helpModal.classList.toggle('show', show);
+};
+$('#helpBtn').addEventListener('click', () => toggleHelp());
+$('#closeHelp').addEventListener('click', () => toggleHelp(false));
+helpModal.addEventListener('click', e => { if (e.target === helpModal) toggleHelp(false); });
+
+/* ---------- sparkline hover ---------- */
+const spark = $('#spark'), sparkTip = $('#sparkTip');
+function sparkHover(event) {
+  if (state.history.length < 2) return;
+  const box = spark.getBoundingClientRect();
+  const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+  const fraction = clamp01((clientX - box.left) / box.width);
+  const index = Math.round(fraction * (state.history.length - 1));
+  const point = state.history[index];
+  const dot = $('#sparkDot');
+
+  if (dot) {
+    dot.setAttribute('cx', (index / (state.history.length - 1)) * 300);
+    dot.setAttribute('cy', 64 - (point.r / 100) * 58);
+    dot.setAttribute('opacity', '1');
+  }
+  const age = (state.history[state.history.length - 1].t - point.t) / 1000;
+  sparkTip.textContent = point.r + '/100 · ' + (point.tier || 'edge') + ' · ' + (age < 0.5 ? 'now' : '-' + age.toFixed(0) + 's');
+  sparkTip.style.left = (fraction * box.width) + 'px';
+  sparkTip.style.top  = '0px';
+  sparkTip.classList.add('show');
+}
+spark.addEventListener('mousemove', sparkHover);
+spark.addEventListener('touchmove', sparkHover, { passive: true });
+['mouseleave', 'touchend'].forEach(type => spark.addEventListener(type, () => {
+  sparkTip.classList.remove('show');
+  const dot = $('#sparkDot');
+  if (dot) dot.setAttribute('opacity', '0');
+}));
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const tag = (event.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+  const key = event.key.toLowerCase();
+  const scenarios = { '1': 'normal', '2': 'intrusive', '3': 'suspicious' };
+  const policies  = { '4': 'edge-only', '5': 'adaptive', '6': 'cloud-first' };
+  const modes = { q: 'notify', w: 'suppress', e: 'block' };
+  const injects = {
+    b: INJECTIONS.banner, p: INJECTIONS['popup-bad'], o: INJECTIONS.overlay,
+    v: INJECTIONS.video,  r: INJECTIONS.redirect,     u: INJECTIONS.unknown
+  };
+
+  if (event.key === '?' || (event.shiftKey && key === '/')) { event.preventDefault(); toggleHelp(); return; }
+  if (event.key === 'Escape') { toggleHelp(false); return; }
+  if (scenarios[event.key]) { runScenario(scenarios[event.key]); return; }
+  if (policies[event.key])  { setPolicy(policies[event.key]); return; }
+  if (modes[key]) { setMode(modes[key]); return; }
+  if (key === 'f') { setTier('fog', !state.fog.online); return; }
+  if (key === 'c') { setTier('cloud', !state.cloud.online); return; }
+  if (injects[key]) { injects[key](); return; }
+  if (key === 'x') { runScenario(state.scenario); return; }
+  if (key === 't') { cycleTheme(); return; }
+  if (event.code === 'Space') { event.preventDefault(); setPaused(!state.paused); }
+});
+
+/* ---------- start ---------- */
+try {
+  const stored = localStorage.getItem('bt0691-theme');
+  if (stored) document.documentElement.setAttribute('data-theme', stored);
+} catch (e) { /* storage may be unavailable; the auto theme still works */ }
+
+syncWeights();
+syncThresholds();
+setPolicy('adaptive');
+setTier('fog', true);
+setTier('cloud', true);
+runScenario('normal');
+update();
+
+/* One animation frame drives everything: the virtual clock and the
+   packet animation every frame, the heavy re-render about six times a
+   second. Scoring the DOM ten times more often than that only burned
+   CPU — the numbers could not change faster than the simulation. */
+let lastHeavy = 0;
+function frame(now) {
+  advanceClock();
+  renderFlows();
+  if (now - lastHeavy >= 165) { lastHeavy = now; update(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+}());
+</script>
+</body>
+</html>
